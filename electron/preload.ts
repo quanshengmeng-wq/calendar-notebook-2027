@@ -1,0 +1,30 @@
+import { contextBridge, ipcRenderer } from 'electron';
+import type { EventInput, ExportPdfOptions, PageInput, WindowApi } from '../src/shared/types';
+
+const api: WindowApi = {
+  bootstrap: () => ipcRenderer.invoke('app:bootstrap'),
+  getSnapshots: () => ipcRenderer.invoke('snapshots:get'),
+  setSetting: (key, value) => ipcRenderer.invoke('settings:set', key, value),
+  saveEvent: (input: EventInput) => ipcRenderer.invoke('events:save', input),
+  deleteEvent: (id: number) => ipcRenderer.invoke('events:delete', id),
+  saveDayNote: (date, content) => ipcRenderer.invoke('dayNote:save', date, content),
+  saveWeekNote: (weekKey, content) => ipcRenderer.invoke('weekNote:save', weekKey, content),
+  createPage: (input?: Partial<PageInput>) => ipcRenderer.invoke('pages:create', input ?? {}),
+  updatePage: (id, patch) => ipcRenderer.invoke('pages:update', id, patch),
+  deletePage: (id) => ipcRenderer.invoke('pages:delete', id),
+  search: (query) => ipcRenderer.invoke('search', query),
+  importHolidays: (json) => ipcRenderer.invoke('holidays:import', json),
+  resetHolidays: () => ipcRenderer.invoke('holidays:reset'),
+  exportData: () => ipcRenderer.invoke('data:export'),
+  saveJsonFile: (defaultFileName, content) => ipcRenderer.invoke('file:saveJson', defaultFileName, content),
+  openJsonFile: () => ipcRenderer.invoke('file:openJson'),
+  importData: (json) => ipcRenderer.invoke('data:import', json),
+  createSnapshot: () => ipcRenderer.invoke('snapshot:create'),
+  restoreSnapshot: (name) => ipcRenderer.invoke('snapshot:restore', name),
+  openDataDir: () => ipcRenderer.invoke('data:openDir'),
+  openExternal: (url) => ipcRenderer.invoke('external:open', url),
+  exportPdf: (options: ExportPdfOptions) => ipcRenderer.invoke('pdf:export', options),
+  print: () => ipcRenderer.invoke('app:print'),
+};
+
+contextBridge.exposeInMainWorld('api', api);

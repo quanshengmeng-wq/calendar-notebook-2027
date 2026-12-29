@@ -1,0 +1,117 @@
+{
+  "name": "calendar-notebook-2027",
+  "version": "1.0.1",
+  "description": "2027 Calendar Notebook — 2027 日历记事本",
+  "private": true,
+  "main": "dist-electron/electron/main.js",
+  "author": "Personal",
+  "license": "MIT",
+  "build": {
+    "appId": "com.personal.calendarnotebook2027",
+    "productName": "2027日历记事本",
+    "copyright": "Copyright © 2026 Personal",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "package.json"
+    ],
+    "extraFiles": [
+      {
+        "from": "build/launcher/启动 2027日历记事本.exe",
+        "to": "启动 2027日历记事本.exe"
+      }
+    ],
+    "extraResources": [
+      {
+        "from": "resources/holidays-2027.json",
+        "to": "holidays-2027.json"
+      },
+      {
+        "from": "node_modules/sql.js/dist/sql-wasm.wasm",
+        "to": "sql-wasm.wasm"
+      },
+      {
+        "from": "build/icon.ico",
+        "to": "icon.ico"
+      }
+    ],
+    "asar": true,
+    "npmRebuild": false,
+    "win": {
+      "icon": "build/icon.ico",
+      "executableName": "2027日历记事本",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "CalendarNotebook2027-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "artifactName": "CalendarNotebook2027-Setup-${version}-${arch}.${ext}",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "2027日历记事本",
+      "include": "build/installer.nsh",
+      "deleteAppDataOnUninstall": false
+    }
+  },
+  "scripts": {
+    "dev": "concurrently -k \"vite\" \"wait-on http://localhost:5173 && cross-env VITE_DEV_SERVER_URL=http://localhost:5173 node scripts/launch-electron.mjs\"",
+    "build:renderer": "vite build",
+    "build:electron": "tsc -p tsconfig.electron.json",
+    "build:launcher": "node scripts/build-launcher.mjs",
+    "build": "npm run build:renderer && npm run build:electron",
+    "start": "node scripts/launch-electron.mjs",
+    "icon": "node scripts/make-icon.mjs",
+    "validate:holidays": "node scripts/validate-holidays.mjs",
+    "generate:holidays": "node scripts/generate-holidays.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "e2e": "node scripts/e2e-smoke.mjs",
+    "stamp:integrity": "node scripts/stamp-integrity.mjs",
+    "dist": "npm run generate:holidays && npm run icon && npm run build && npm run build:launcher && electron-builder --win nsis zip && npm run stamp:integrity",
+    "dist:dir": "npm run icon && npm run build && npm run build:launcher && electron-builder --win --dir && npm run stamp:integrity"
+  },
+  "dependencies": {
+    "dompurify": "^3.2.6",
+    "lunar-javascript": "^1.8.2",
+    "marked": "^16.4.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sql.js": "^1.13.0",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@types/dompurify": "^3.2.0",
+    "@types/node": "^24.5.2",
+    "@types/react": "^19.1.13",
+    "@types/react-dom": "^19.1.9",
+    "@types/sql.js": "^1.4.9",
+    "@vitejs/plugin-react": "^5.1.0",
+    "concurrently": "^9.2.1",
+    "cross-env": "^10.0.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "png-to-ico": "^3.0.1",
+    "sharp": "^0.34.4",
+    "typescript": "^5.9.2",
+    "vite": "^8.4.6",
+    "wait-on": "^9.0.1"
+  }
+}
