@@ -36,8 +36,8 @@ android {
         applicationId = "com.personal.calendarnotebook2027"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.6.0"
+        versionCode = 8
+        versionName = "1.6.1"
         buildConfigField("String", "SUPABASE_URL", "\"${readDotEnv("VITE_SUPABASE_URL", "")}\"")
         buildConfigField("String", "SUPABASE_KEY", "\"${readDotEnv("VITE_SUPABASE_PUBLISHABLE_KEY", "")}\"")
     }

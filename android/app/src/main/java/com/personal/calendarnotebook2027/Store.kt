@@ -119,6 +119,13 @@ internal fun JSONObject.str(name: String): String = if (isNull(name)) "" else op
 
 internal fun JSONObject.nullableStr(name: String): String? = if (isNull(name)) null else optString(name, "")
 
+private data class MembershipLookup(
+    val ok: Boolean,
+    val workspaceId: String = "",
+    val workspaceName: String = "",
+    val error: String? = null
+)
+
 class AppStore(context: Context) {
     val app: Context = context.applicationContext
     private val prefs = app.getSharedPreferences("calendar_notebook", Context.MODE_PRIVATE)
@@ -569,7 +576,9 @@ class AppStore(context: Context) {
         if (err != null) return err
         email = emailInput.trim(); saveAuth()
         if (userId.isBlank()) return "登录响应异常"
-        return refreshWorkspace()
+        // 登录成功后立即尝试恢复家庭空间；若网络异常，进入 WorkspaceGate 后会自动再检查并展示错误
+        refreshWorkspace()
+        return null
     }
 
     suspend fun signUp(emailInput: String, password: String): String? {
@@ -581,7 +590,8 @@ class AppStore(context: Context) {
             return null
         }
         email = emailInput.trim(); saveAuth()
-        return refreshWorkspace()
+        refreshWorkspace()
+        return null
     }
 
     suspend fun refreshAuth(): Boolean = withContext(Dispatchers.IO) {
@@ -603,22 +613,39 @@ class AppStore(context: Context) {
         res.first to res.second
     }
 
-    private suspend fun fetchWorkspaceMembership(): Pair<String, String>? = withContext(Dispatchers.IO) {
-        if (userId.isBlank()) return@withContext null
-        val (code, text) = request("GET", "/rest/v1/workspace_members?select=workspace_id,role&user_id=eq.$userId", token = accessToken)
-        if (code !in 200..299) return@withContext null
-        val arr = JSONArray(text)
-        if (arr.length() == 0) return@withContext null
-        val wid = arr.getJSONObject(0).optString("workspace_id", "")
-        val (c2, t2) = request("GET", "/rest/v1/workspaces?select=id,name&id=eq.$wid", token = accessToken)
-        val name = if (c2 in 200..299) JSONArray(t2).optJSONObject(0)?.optString("name", "") ?: "" else ""
-        wid to name.ifBlank { "我的家庭空间" }
+    private suspend fun fetchWorkspaceMembership(): MembershipLookup = withContext(Dispatchers.IO) {
+        if (!configured) return@withContext MembershipLookup(false, error = "云端功能尚未配置")
+        if (userId.isBlank()) return@withContext MembershipLookup(false, error = "登录信息不完整，请退出登录后重新登录")
+        try {
+            // 使用 authed 而不是裸 request：access_token 过期时自动 refresh 后再查，避免误判成“没有加入家庭空间”
+            val (code, text) = authed("GET", "/rest/v1/workspace_members?select=workspace_id,role&user_id=eq.$userId")
+            if (code !in 200..299) return@withContext MembershipLookup(false, error = errorText(text, code))
+            val arr = JSONArray(text)
+            if (arr.length() == 0) return@withContext MembershipLookup(true)
+            val wid = arr.getJSONObject(0).optString("workspace_id", "")
+            if (wid.isBlank()) return@withContext MembershipLookup(false, error = "空间信息异常")
+            val (c2, t2) = authed("GET", "/rest/v1/workspaces?select=id,name&id=eq.$wid")
+            if (c2 !in 200..299) return@withContext MembershipLookup(false, error = errorText(t2, c2))
+            val name = JSONArray(t2).optJSONObject(0)?.optString("name", "") ?: ""
+            MembershipLookup(true, wid, name.ifBlank { "我的家庭空间" })
+        } catch (e: Exception) {
+            MembershipLookup(false, error = e.message?.takeIf { it.isNotBlank() } ?: "网络异常")
+        }
     }
 
     suspend fun refreshWorkspace(): String? {
-        val pair = fetchWorkspaceMembership()
-        if (pair == null) { workspaceId = ""; workspaceName = ""; saveAuth(); return null }
-        workspaceId = pair.first; workspaceName = pair.second; saveAuth()
+        val result = fetchWorkspaceMembership()
+        if (!result.ok) {
+            // 读取失败（网络/401 等）时保留已保存的 workspaceId，不能把已有的家庭空间清空
+            return result.error ?: "读取家庭空间失败，请检查网络后重试"
+        }
+        if (result.workspaceId.isBlank()) {
+            workspaceId = ""; workspaceName = ""; saveAuth()
+            return null
+        }
+        workspaceId = result.workspaceId; workspaceName = result.workspaceName
+        noticeMessage = ""
+        saveAuth()
         return null
     }
 
@@ -679,9 +706,33 @@ class AppStore(context: Context) {
         return null
     }
 
+    private fun inviteErrorText(raw: String): String = when {
+        raw.contains("already_in_workspace", ignoreCase = true) -> "该账号已加入家庭空间"
+        raw.contains("invalid_invite_code", ignoreCase = true) -> "邀请码不正确，请核对 16 位邀请码"
+        raw.contains("invite_already_used", ignoreCase = true) -> "该邀请码已被使用"
+        raw.contains("invite_revoked", ignoreCase = true) -> "该邀请码已被撤销"
+        raw.contains("invite_expired", ignoreCase = true) -> "该邀请码已过期（有效期 24 小时），请让管理员重新生成"
+        raw.contains("authentication required", ignoreCase = true) -> "登录已过期，请退出后重新登录"
+        else -> raw
+    }
+
     suspend fun redeemInvite(codeText: String): String? {
-        val (code, text) = authed("POST", "/rest/v1/rpc/redeem_workspace_invite", JSONObject().put("p_code", codeText.trim().uppercase()))
-        if (code !in 200..299) return errorText(text, code)
+        noticeMessage = ""
+        val (code, text) = try {
+            authed("POST", "/rest/v1/rpc/redeem_workspace_invite", JSONObject().put("p_code", codeText.trim().uppercase()))
+        } catch (e: Exception) {
+            return e.message?.takeIf { it.isNotBlank() } ?: "网络异常"
+        }
+        if (code !in 200..299) {
+            val raw = errorText(text, code)
+            if (raw.contains("already_in_workspace", ignoreCase = true)) {
+                // 账号在别的设备/网页端已经加入过家庭空间：直接重新拉取成员关系并进入主页，而不是把错误码抛给用户
+                val err = refreshWorkspace()
+                if (workspaceId.isNotBlank()) return null
+                return err ?: "该账号已在家庭空间中，但读取空间信息失败，请点击“刷新家庭空间状态”重试。"
+            }
+            return inviteErrorText(raw)
+        }
         val err = refreshWorkspace()
         if (workspaceId.isBlank()) return err ?: "加入失败：邀请码无效或已过期"
         return null

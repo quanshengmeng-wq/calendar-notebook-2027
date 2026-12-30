@@ -142,11 +142,50 @@ private fun WorkspaceGate(store: AppStore) {
     var name by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var checking by remember { mutableStateOf(true) }
+    // 已登录时先自动检查云端成员关系：账号可能已经在桌面端/网页端加入过家庭空间，避免停留在加入页
+    LaunchedEffect(Unit) {
+        if (store.workspaceId.isBlank()) {
+            val err = store.refreshWorkspace()
+            if (err != null) store.setNotice(err)
+        }
+        checking = false
+    }
+    if (checking) {
+        Column(
+            Modifier.fillMaxSize().padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            CircularProgressIndicator()
+            Spacer(Modifier.height(12.dp))
+            Text("正在检查家庭空间…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        return
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp)) {
         Text("加入家庭空间", fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Text("已登录：${store.email}", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(18.dp))
-        if (store.noticeMessage.isNotBlank()) Text(store.noticeMessage, color = MaterialTheme.colorScheme.error)
+        if (store.noticeMessage.isNotBlank()) {
+            Text(store.noticeMessage, color = MaterialTheme.colorScheme.error)
+            Spacer(Modifier.height(6.dp))
+        }
+        TextButton(
+            onClick = {
+                if (busy) return@TextButton
+                busy = true
+                scope.launch {
+                    val err = store.refreshWorkspace()
+                    if (err != null) store.setNotice(err)
+                    else if (store.workspaceId.isBlank()) store.setNotice("未找到已加入的家庭空间，请输入邀请码或创建家庭空间。")
+                    busy = false
+                }
+            },
+            enabled = !busy,
+            modifier = Modifier.align(Alignment.End)
+        ) { Text("刷新家庭空间状态") }
+        Spacer(Modifier.height(6.dp))
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
                 Text("创建新的家庭空间", fontWeight = FontWeight.Bold)
