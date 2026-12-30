@@ -111,6 +111,14 @@ const setControl = (selector, value, index = 0, blur = false) => evalJs(`(() => 
   return true;
 })()`);
 
+const setSelect = (selector, value, index = 0) => evalJs(`(() => {
+  const el = document.querySelectorAll(${JSON.stringify(selector)})[${index}];
+  if (!el) return false;
+  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(el, ${JSON.stringify(value)});
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+  return true;
+})()`);
+
 async function screenshot(name) {
   const res = await send('Page.captureScreenshot', { format: 'png' });
   fs.writeFileSync(path.join(shotsDir, name), Buffer.from(res.data, 'base64'));
@@ -175,17 +183,34 @@ async function run() {
   await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 920, deviceScaleFactor: 1, mobile: false });
 
-  await step('应用启动并渲染 2027 年 1 月月历', async () => {
+  await step('应用启动并渲染当前年份与月份的月历', async () => {
     await waitFor(`document.querySelectorAll('.month-cell').length === 42`, '42 个月历格');
+    const today = await evalJs(`(() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() + 1 }; })()`);
     const info = await evalJs(`({
       title: document.querySelector('.brand-title')?.textContent,
       titleText: document.querySelector('.view-title')?.textContent,
       days: [...document.querySelectorAll('.month-cell .cell-day')].map((e) => e.textContent),
     })`);
-    assert(info.title.includes('2027'), '品牌标题包含 2027');
-    assert(info.titleText.includes('1') || info.titleText.includes('一'), '默认显示 1 月');
-    assert(info.days.includes('1'), '月历显示 1 月日期');
+    assert(info.title.includes(String(today.y)), `品牌标题应包含当前年份 ${today.y}，实际 ${info.title}`);
+    assert(info.titleText.includes(String(today.m)), `默认应显示当前月份 ${today.m}，实际 ${info.titleText}`);
+    assert(info.days.includes('1'), '月历显示当月日期');
     await screenshot('01-month-initial.png');
+  });
+
+  await step('通过年历年份选择器导航到 2027-01-15', async () => {
+    assert(await clickText('.nav-tab', '年历'), '切换到年历');
+    await waitFor(`document.querySelectorAll('.year-month').length === 12`, '12 个月年历');
+    assert(await setSelect('.year-view .year-select', '2027'), '年份下拉选择 2027');
+    await waitFor(`document.querySelector('.year-view .view-title')?.textContent.includes('2027')`, '年历标题变为 2027');
+    await waitFor(`document.querySelectorAll('.year-view .year-day').length > 400`, '年历日期格渲染');
+    assert(await evalJs(`(() => {
+      const btn = [...document.querySelectorAll('.year-view .year-day')].find((b) => (b.title || '').startsWith('2027-01-15'));
+      if (!btn) return false;
+      btn.click();
+      return true;
+    })()`), '点击 2027-01-15');
+    await waitFor(`!!document.querySelector('.month-view') && document.querySelector('.view-title')?.textContent.includes('2027')`, '进入 2027 年 1 月月历');
+    await waitFor(`document.querySelector('.detail-day-big')?.textContent === '15'`, '详情显示 15 日');
   });
 
   await step('切换到 2 月并校验春节放假加班标记', async () => {
@@ -352,6 +377,64 @@ async function run() {
     const settings = await evalJs(`({ theme: document.documentElement.dataset.theme, lang: document.documentElement.lang })`);
     assert(settings.theme === 'light' && settings.lang === 'zh-CN', `刷新后设置应保持浅色中文，实际 ${JSON.stringify(settings)}`);
     await screenshot('12-after-reload.png');
+  });
+
+  await step('非 2027 年份（2028）也可填写日程与备注并跨视图保留', async () => {
+    assert(await clickText('.nav-tab', '年历'), '切到年历');
+    await waitFor(`!!document.querySelector('.year-view')`, '年历就绪');
+    assert(await setSelect('.year-view .year-select', '2028'), '年份下拉选择 2028');
+    await waitFor(`document.querySelector('.year-view .view-title')?.textContent.includes('2028')`, '年历标题变为 2028');
+    await waitFor(`document.querySelectorAll('.year-view .year-day').length > 400`, '2028 年历日期格渲染');
+    const clicked = await evalJs(`(() => {
+      const btn = [...document.querySelectorAll('.year-view .year-day')].find((b) => (b.title || '').startsWith('2028-03-08'));
+      if (!btn) return false;
+      btn.click();
+      return true;
+    })()`);
+    assert(clicked, '点击 2028-03-08');
+    await waitFor(`!!document.querySelector('.month-view') && document.querySelector('.view-title')?.textContent.includes('2028')`, '进入 2028 年 3 月月历');
+    await waitFor(`document.querySelector('.detail-day-big')?.textContent === '8'`, '详情显示 8 日');
+    assert(await setControl('.detail-panel textarea.day-textarea', '2028 年也能记下当天。', 0, true), '写入 2028 年当日备注');
+    await sleep(900);
+    assert(await clickText('.events-section button', '添加日程'), '点击添加日程');
+    await waitFor(`!!document.querySelector('.event-modal')`, '事件弹窗出现');
+    assert(await setControl('.event-modal input.input-lg', '2028 年度计划会议'), '填写 2028 年日程标题');
+    const dateFields = await evalJs(`[...document.querySelectorAll('.event-modal select')].slice(0, 3).map((s) => s.value)`);
+    assert(dateFields.join('-') === '2028-3-8', `弹窗日期默认应为 2028-3-8，实际 ${dateFields.join('-')}`);
+    assert(await setControl('.event-modal input[type="time"]', '14:00', 0), '填写开始时间');
+    assert(await setControl('.event-modal input[type="time"]', '15:30', 1), '填写结束时间');
+    assert(await clickText('.event-modal .modal-foot .btn-primary', '保存'), '点击保存');
+    await waitFor(`!document.querySelector('.event-modal')`, '弹窗关闭');
+    await waitFor(`[...document.querySelectorAll('.event-card-title')].some((e) => e.textContent.includes('2028 年度计划会议'))`, '2028 年当日列表出现日程');
+    await screenshot('12b-year-2028.png');
+
+    // 打印预览的年份选择器应能独立切换年份并更新样张。
+    assert(await clickText('.top-actions .btn-primary', '打印'), '打开打印预览');
+    await waitFor(`!!document.querySelector('.print-overlay .print-document')`, '打印样张渲染');
+    assert(await setSelect('.print-toolbar select.print-select', '2029'), '打印年份选择 2029');
+    await waitFor(`document.querySelector('.print-overlay .print-document')?.textContent.includes('2029')`, '打印样张标题更新为 2029');
+    assert(await clickText('.print-toolbar .btn-ghost', '关闭'), '关闭打印预览');
+
+    // 离开再回到 2028-03-08，确认备注与日程已真正写入本地数据。
+    assert(await clickText('.nav-tab', '年历'), '再次切到年历');
+    await waitFor(`!!document.querySelector('.year-view')`, '年历就绪');
+    assert(await setSelect('.year-view .year-select', '2028'), '再次选择 2028');
+    await waitFor(`document.querySelector('.year-view .view-title')?.textContent.includes('2028')`, '年历标题为 2028');
+    await waitFor(`document.querySelectorAll('.year-view .year-day').length > 400`, '2028 年历日期格渲染');
+    assert(await evalJs(`(() => {
+      const btn = [...document.querySelectorAll('.year-view .year-day')].find((b) => (b.title || '').startsWith('2028-03-08'));
+      if (!btn) return false;
+      btn.click();
+      return true;
+    })()`), '再次点击 2028-03-08');
+    await waitFor(`!!document.querySelector('.month-view') && document.querySelector('.detail-day-big')?.textContent === '8'`, '回到 2028-03-08 详情');
+    await sleep(300);
+    const saved2028 = await evalJs(`({
+      dayNote: document.querySelector('.detail-panel textarea.day-textarea')?.value,
+      events: [...document.querySelectorAll('.event-card')].map((e) => e.textContent).join('\\n'),
+    })`);
+    assert(saved2028.dayNote.includes('2028 年也能记下当天。'), '2028 年当日备注持久化');
+    assert(saved2028.events.includes('2028 年度计划会议') && saved2028.events.includes('14:00'), '2028 年日程与时间持久化');
   });
 
   await step('真实窗口可缩放、可自由调整大小且小屏布局不溢出', async () => {

@@ -18,6 +18,7 @@ export function SettingsView() {
     t,
     settings,
     data,
+    currentYear,
     updateSetting,
     toast,
     confirm,
@@ -45,9 +46,10 @@ export function SettingsView() {
   };
 
   const holidaySummary = useMemo(() => {
-    const holidays = data.holidays.holidays.filter((h) => h.type === 'holiday').length;
-    const workdays = data.holidays.holidays.filter((h) => h.type === 'workday').length;
-    return { holidays, workdays };
+    const datasets = [data.holidays, ...(data.holidays.extraYears ?? [])];
+    const holidays = datasets.reduce((sum, d) => sum + d.holidays.filter((h) => h.type === 'holiday').length, 0);
+    const workdays = datasets.reduce((sum, d) => sum + d.holidays.filter((h) => h.type === 'workday').length, 0);
+    return { holidays, workdays, years: datasets.map((d) => d.year) };
   }, [data.holidays]);
 
   const run = async (name: string, fn: () => Promise<void>) => {
@@ -99,7 +101,7 @@ export function SettingsView() {
     run('export', async () => {
       const content = await window.api.exportData();
       const stamp = new Date().toISOString().slice(0, 10);
-      const res = await window.api.saveJsonFile(`calendar-notebook-2027-backup-${stamp}.json`, content);
+      const res = await window.api.saveJsonFile(`calendar-notebook-backup-${stamp}.json`, content);
       if (res.saved && res.path) toast(t('toast.backupExported', { path: res.path }), 'success');
     });
 
@@ -236,7 +238,7 @@ export function SettingsView() {
             <div className="info-tile">
               <span>{t('settings.holidaySource')}</span>
               <strong>{data.holidays.source}</strong>
-              <small>{lang === 'zh' ? `${data.holidays.year} 年 · 官方节假日与调休安排` : `${data.holidays.year} · official holidays & adjusted workdays`}</small>
+              <small>{lang === 'zh' ? `${holidaySummary.years.join(' / ')} 年 · 官方节假日与调休安排` : `${holidaySummary.years.join(' / ')} · official holidays & adjusted workdays`}</small>
             </div>
             <div className="info-tile">
               <span>{t('settings.holidayVersion')}</span>
@@ -331,10 +333,10 @@ export function SettingsView() {
 
         <section className="settings-card settings-wide about-card">
           <div className="settings-card-head">
-            <div className="settings-icon brand-icon"><span>27</span></div>
+            <div className="settings-icon brand-icon"><span>{String(currentYear).slice(-2)}</span></div>
             <div>
-              <h2>{t('app.title')}</h2>
-              <div className="about-version">v1.1.0 · Electron + React + SQLite + Supabase</div>
+              <h2>{t('app.title', { year: currentYear })}</h2>
+              <div className="about-version">v1.2.0 · Electron + React + SQLite + Supabase</div>
             </div>
           </div>
           <p className="about-text">{t('settings.aboutText')}</p>

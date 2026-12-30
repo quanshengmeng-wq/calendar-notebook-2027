@@ -2,13 +2,13 @@ import { useMemo } from 'react';
 import { useApp } from '../state/AppContext';
 import type { CalendarEvent } from '../shared/types';
 import { cellSubLabel, getDayMeta, holidayLookup, sortEvents } from '../lib/calendar';
-import { YEAR, daysInMonth, formatMonthTitle, getMonthMatrix, monthName, pad2, toYmd, weekdayName } from '../lib/date';
+import { MAX_YEAR, MIN_YEAR, formatMonthTitle, getMonthMatrix, shiftMonth, shiftYear, todayClamped, weekdayName, ymd } from '../lib/date';
 import { Icon } from './Icons';
 
 export function MonthView() {
-  const { settings, t, currentMonth, setCurrentMonth, selectedDate, selectDate, data, openEventModal } = useApp();
+  const { settings, t, currentYear, currentMonth, selectedDate, selectDate, data, openEventModal } = useApp();
   const weekStart = settings.weekStart;
-  const today = toYmd(new Date());
+  const today = todayClamped();
 
   const holidays = useMemo(() => holidayLookup(data.holidays), [data.holidays]);
   const eventsByDate = useMemo(() => {
@@ -22,27 +22,18 @@ export function MonthView() {
     return map;
   }, [data.events]);
 
-  const cells = useMemo(() => getMonthMatrix(YEAR, currentMonth, weekStart), [currentMonth, weekStart]);
+  const cells = useMemo(() => getMonthMatrix(currentYear, currentMonth, weekStart), [currentYear, currentMonth, weekStart]);
   const weekdays = weekStart === 0 ? [0, 1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 0];
 
-  const monthMeta = getDayMeta(`${YEAR}-${pad2(currentMonth)}-15`, holidays);
-  const monthEvents = data.events.filter((e) => e.date.startsWith(`${YEAR}-${pad2(currentMonth)}-`)).length;
+  const monthMeta = getDayMeta(ymd(currentYear, currentMonth, 15), holidays);
+  const monthPrefix = `${ymd(currentYear, currentMonth, 1).slice(0, 7)}-`;
+  const monthEvents = data.events.filter((e) => e.date.startsWith(monthPrefix)).length;
 
-  const changeMonth = (delta: number) => {
-    const next = Math.min(12, Math.max(1, currentMonth + delta));
-    if (next === currentMonth) return;
-    setCurrentMonth(next);
-    if (selectedDate.startsWith(`${YEAR}-`)) {
-      const day = Math.min(Number(selectedDate.slice(8, 10)), daysInMonth(YEAR, next));
-      selectDate(`${YEAR}-${pad2(next)}-${pad2(day)}`);
-    }
-  };
+  const atMin = currentYear <= MIN_YEAR;
+  const atMax = currentYear >= MAX_YEAR;
 
-  const selectCell = (date: string, inYear: boolean) => {
-    if (!inYear) return;
+  const selectCell = (date: string) => {
     selectDate(date);
-    const m = Number(date.slice(5, 7));
-    if (m !== currentMonth) setCurrentMonth(m);
   };
 
   return (
@@ -52,15 +43,21 @@ export function MonthView() {
           <div className="eyebrow">
             {settings.language === 'zh' ? `${monthMeta.ganzhi} · ${monthMeta.zodiac}年` : `Year of the ${monthMeta.zodiac}`}
           </div>
-          <h1 className="view-title">{formatMonthTitle(YEAR, currentMonth, settings.language)}</h1>
+          <h1 className="view-title">{formatMonthTitle(currentYear, currentMonth, settings.language)}</h1>
         </div>
         <div className="month-nav">
-          <button className="icon-btn round" aria-label={t('month.prev')} disabled={currentMonth <= 1} onClick={() => changeMonth(-1)}>
+          <button className="icon-btn round" aria-label={t('year.prev')} title={t('year.prev')} disabled={atMin} onClick={() => selectDate(shiftYear(selectedDate, -1))}>
+            <span aria-hidden="true">«</span>
+          </button>
+          <button className="icon-btn round" aria-label={t('month.prev')} disabled={atMin && currentMonth <= 1} onClick={() => selectDate(shiftMonth(selectedDate, -1))}>
             <Icon name="left" />
           </button>
-          <span className="month-nav-label">{monthName(currentMonth, settings.language)}</span>
-          <button className="icon-btn round" aria-label={t('month.next')} disabled={currentMonth >= 12} onClick={() => changeMonth(1)}>
+          <span className="month-nav-label">{t('month.ofYear', { year: currentYear, month: currentMonth })}</span>
+          <button className="icon-btn round" aria-label={t('month.next')} disabled={atMax && currentMonth >= 12} onClick={() => selectDate(shiftMonth(selectedDate, 1))}>
             <Icon name="right" />
+          </button>
+          <button className="icon-btn round" aria-label={t('year.next')} title={t('year.next')} disabled={atMax} onClick={() => selectDate(shiftYear(selectedDate, 1))}>
+            <span aria-hidden="true">»</span>
           </button>
         </div>
       </div>
@@ -75,7 +72,6 @@ export function MonthView() {
         </div>
         <div className="month-grid">
           {cells.map((cell) => {
-            const inYear = cell.date.startsWith(`${YEAR}-`);
             const meta = getDayMeta(cell.date, holidays);
             const dayEvents = eventsByDate.get(cell.date) ?? [];
             const isToday = cell.date === today;
@@ -90,7 +86,7 @@ export function MonthView() {
 
             const classes = [
               'month-cell',
-              !cell.inMonth || !inYear ? 'outside' : '',
+              !cell.inMonth ? 'outside' : '',
               cell.weekday === 0 || cell.weekday === 6 ? 'weekend' : '',
               isToday ? 'today' : '',
               isSelected ? 'selected' : '',
@@ -106,10 +102,9 @@ export function MonthView() {
                 key={cell.date}
                 type="button"
                 className={classes}
-                disabled={!inYear}
-                onClick={() => selectCell(cell.date, inYear)}
-                onDoubleClick={() => inYear && openEventModal(cell.date)}
-                title={inYear ? `${cell.date} · ${t('day.addEvent')} (${settings.language === 'zh' ? '双击' : 'double click'})` : ''}
+                onClick={() => selectCell(cell.date)}
+                onDoubleClick={() => openEventModal(cell.date)}
+                title={`${cell.date} · ${t('day.addEvent')} (${settings.language === 'zh' ? '双击' : 'double click'})`}
               >
                 <div className="cell-top">
                   <span className={`cell-sub ${settings.showJieQi && meta.jieQi ? 'jieqi' : ''}`}>{settings.showLunar || settings.showJieQi || settings.showFestivals ? sub : ''}</span>

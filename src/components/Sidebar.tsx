@@ -1,40 +1,37 @@
 import { useMemo } from 'react';
 import { useApp } from '../state/AppContext';
 import { getDayMeta, holidayLookup } from '../lib/calendar';
-import { YEAR, getMonthMatrix, monthOf, monthName, toYmd, weekdayName } from '../lib/date';
+import { MAX_YEAR, MIN_YEAR, dayOf, daysInMonth, getMonthMatrix, monthName, shiftMonth, todayClamped, weekdayName, ymd } from '../lib/date';
 import { Icon } from './Icons';
 
 export function Sidebar() {
-  const { settings, t, currentMonth, setCurrentMonth, selectedDate, selectDate, data } = useApp();
+  const { settings, t, currentYear, currentMonth, selectedDate, selectDate, data } = useApp();
   const weekStart = settings.weekStart;
   const holidays = useMemo(() => holidayLookup(data.holidays), [data.holidays]);
   const eventDates = useMemo(() => new Set(data.events.map((e) => e.date)), [data.events]);
-  const today = toYmd(new Date());
+  const today = todayClamped();
 
-  const cells = useMemo(() => getMonthMatrix(YEAR, currentMonth, weekStart), [currentMonth, weekStart]);
+  const cells = useMemo(() => getMonthMatrix(currentYear, currentMonth, weekStart), [currentYear, currentMonth, weekStart]);
   const weekdays = weekStart === 0 ? [0, 1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 0];
 
   const goMonth = (m: number) => {
-    setCurrentMonth(m);
-    if (monthOf(selectedDate) !== m) {
-      // Keep the day-of-month roughly stable but clamp to month length.
-      const day = Math.min(Number(selectedDate.slice(8, 10)), new Date(YEAR, m, 0).getDate());
-      selectDate(`${YEAR}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`);
-    }
+    // Keep the day-of-month roughly stable but clamp to month length.
+    const day = Math.min(dayOf(selectedDate), daysInMonth(currentYear, m));
+    selectDate(ymd(currentYear, m, day));
   };
 
   return (
     <aside className="sidebar">
       <div className="sidebar-card mini-card">
         <div className="mini-head">
-          <button className="icon-btn" aria-label={t('month.prev')} disabled={currentMonth <= 1} onClick={() => goMonth(currentMonth - 1)}>
+          <button className="icon-btn" aria-label={t('month.prev')} disabled={currentYear <= MIN_YEAR && currentMonth <= 1} onClick={() => selectDate(shiftMonth(selectedDate, -1))}>
             <Icon name="left" size={16} />
           </button>
           <div className="mini-title">
-            <span className="mini-title-year">{YEAR}</span>
+            <span className="mini-title-year">{currentYear}</span>
             <span className="mini-title-month">{monthName(currentMonth, settings.language)}</span>
           </div>
-          <button className="icon-btn" aria-label={t('month.next')} disabled={currentMonth >= 12} onClick={() => goMonth(currentMonth + 1)}>
+          <button className="icon-btn" aria-label={t('month.next')} disabled={currentYear >= MAX_YEAR && currentMonth >= 12} onClick={() => selectDate(shiftMonth(selectedDate, 1))}>
             <Icon name="right" size={16} />
           </button>
         </div>
@@ -66,11 +63,7 @@ export function Sidebar() {
                 key={cell.date}
                 className={classes}
                 title={`${cell.date}${off || work ? ` ${meta.holiday?.name ?? ''}` : ''}`}
-                onClick={() => {
-                  if (!cell.date.startsWith(`${YEAR}-`)) return;
-                  selectDate(cell.date);
-                  setCurrentMonth(monthOf(cell.date));
-                }}
+                onClick={() => selectDate(cell.date)}
               >
                 <span>{cell.day}</span>
                 {off && <i className="mini-mark off" />}

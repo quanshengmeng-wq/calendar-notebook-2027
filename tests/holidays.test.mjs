@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { validateHolidayDataset, isValidYmd, readHolidayFile } = require('../dist-electron/electron/holidays.js');
+const { validateHolidayDataset, isValidYmd, readHolidayFile, mergeHolidayDatasets } = require('../dist-electron/electron/holidays.js');
 
 const file = new URL('../resources/holidays-2027.json', import.meta.url);
 const data = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -54,14 +54,27 @@ test('数据无重复日期、日期合法、名称符合通知', () => {
   assert.match(find('2027-01-31').name, /调休上班/);
 });
 
-test('validateHolidayDataset 拒绝非法年份、非法日期、重复日期与非法 URL', () => {
+test('validateHolidayDataset 接受 2027 以外年份并拒绝非法年份、非法日期、重复日期与非法 URL', () => {
   assert.doesNotThrow(() => validateHolidayDataset(data));
   assert.doesNotThrow(() => readHolidayFile(file));
 
   const clone = () => JSON.parse(JSON.stringify(data));
+  const otherYear = clone();
+  otherYear.year = 2028;
+  otherYear.holidays = [{ date: '2028-01-01', name: '元旦', type: 'holiday' }];
+  assert.doesNotThrow(() => validateHolidayDataset(otherYear));
+
+  const tooOld = clone();
+  tooOld.year = 1899;
+  assert.throws(() => validateHolidayDataset(tooOld), /year 必须在 1900–2100 之间/);
+
+  const tooNew = clone();
+  tooNew.year = 2101;
+  assert.throws(() => validateHolidayDataset(tooNew), /year 必须在 1900–2100 之间/);
+
   const wrongYear = clone();
   wrongYear.year = 2028;
-  assert.throws(() => validateHolidayDataset(wrongYear), /year 必须为 2027/);
+  assert.throws(() => validateHolidayDataset(wrongYear), /必须属于 2028 年/);
 
   const badDate = clone();
   badDate.holidays[0].date = '2027-02-30';
@@ -82,6 +95,49 @@ test('validateHolidayDataset 拒绝非法年份、非法日期、重复日期与
   const emptyName = clone();
   emptyName.holidays[0].name = '   ';
   assert.throws(() => validateHolidayDataset(emptyName), /name/);
+});
+
+test('extraYears 可附加其他年份且校验年份不与主数据重复', () => {
+  const extra = { ...JSON.parse(JSON.stringify(data)), year: 2028, holidays: [{ date: '2028-01-01', name: '元旦', type: 'holiday' }] };
+  const withExtra = { ...JSON.parse(JSON.stringify(data)), extraYears: [extra] };
+  const checked = validateHolidayDataset(withExtra);
+  assert.equal(checked.year, 2027);
+  assert.equal(checked.extraYears.length, 1);
+  assert.equal(checked.extraYears[0].year, 2028);
+
+  const dupYear = { ...JSON.parse(JSON.stringify(data)), extraYears: [{ ...extra, year: 2027 }] };
+  assert.throws(() => validateHolidayDataset(dupYear), /必须属于 2027 年|年份重复/);
+
+  const dupExtra = { ...JSON.parse(JSON.stringify(data)), extraYears: [extra, JSON.parse(JSON.stringify(extra))] };
+  assert.throws(() => validateHolidayDataset(dupExtra), /年份重复/);
+
+  const outOfYear = { ...JSON.parse(JSON.stringify(data)), extraYears: [{ ...extra, holidays: [{ date: '2027-01-01', name: '元旦', type: 'holiday' }] }] };
+  assert.throws(() => validateHolidayDataset(outOfYear), /extraYears\[0\]\.holidays\[0\]\.date 必须属于 2028 年|日期重复/);
+});
+
+test('mergeHolidayDatasets 按年份覆盖并保留其他年份', () => {
+  const base = validateHolidayDataset(JSON.parse(JSON.stringify(data)));
+  const y2028 = { ...JSON.parse(JSON.stringify(data)), year: 2028, version: 'v2028-1', holidays: [{ date: '2028-01-01', name: '元旦', type: 'holiday' }] };
+  const y2029 = { ...JSON.parse(JSON.stringify(data)), year: 2029, version: 'v2029-1', holidays: [{ date: '2029-01-01', name: '元旦', type: 'holiday' }] };
+
+  const with2028 = mergeHolidayDatasets(base, validateHolidayDataset(y2028));
+  assert.equal(with2028.year, 2027);
+  assert.deepEqual(with2028.extraYears.map((d) => d.year), [2028]);
+  assert.equal(with2028.extraYears[0].version, 'v2028-1');
+
+  const with2029 = mergeHolidayDatasets(with2028, validateHolidayDataset(y2029));
+  assert.deepEqual(with2029.extraYears.map((d) => d.year), [2028, 2029]);
+
+  const y2028v2 = { ...y2028, version: 'v2028-2', holidays: [{ date: '2028-02-01', name: '更新', type: 'workday' }] };
+  const replaced = mergeHolidayDatasets(with2029, validateHolidayDataset(y2028v2));
+  assert.deepEqual(replaced.extraYears.map((d) => d.year), [2028, 2029]);
+  assert.equal(replaced.extraYears[0].version, 'v2028-2');
+  assert.equal(replaced.extraYears[0].holidays[0].date, '2028-02-01');
+
+  const baseV2 = { ...JSON.parse(JSON.stringify(data)), version: '2027-v2' };
+  const updatedBase = mergeHolidayDatasets(with2029, validateHolidayDataset(baseV2));
+  assert.equal(updatedBase.version, '2027-v2');
+  assert.deepEqual(updatedBase.extraYears.map((d) => d.year), [2028, 2029]);
 });
 
 test('isValidYmd 正确处理闰年与边界', () => {

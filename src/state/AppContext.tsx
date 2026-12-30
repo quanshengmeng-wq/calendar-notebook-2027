@@ -11,7 +11,7 @@ import type {
   WeekNote,
 } from '../shared/types';
 import { createTranslator } from '../lib/i18n';
-import { YEAR, isValidYmd, monthOf, todayClamped } from '../lib/date';
+import { clampYear, dayOf, daysInMonth, isSupportedYmd, monthOf, todayClamped, ymd, yearOf } from '../lib/date';
 
 export type ToastKind = 'info' | 'success' | 'error';
 
@@ -34,6 +34,8 @@ export interface AppContextValue {
   setView: (view: AppSettings['lastView']) => void;
   selectedDate: string;
   selectDate: (date: string) => void;
+  currentYear: number;
+  setCurrentYear: (year: number) => void;
   currentMonth: number;
   setCurrentMonth: (month: number) => void;
   activePageId: number | null;
@@ -80,8 +82,7 @@ function settingsValue(value: AppSettings[keyof AppSettings]): string {
 export function AppProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<BootstrapData | null>(null);
   const [loadError, setLoadError] = useState('');
-  const [selectedDate, setSelectedDate] = useState('2027-01-01');
-  const [currentMonth, setCurrentMonth] = useState(1);
+  const [selectedDate, setSelectedDate] = useState(() => todayClamped());
   const [activePageId, setActivePageId] = useState<number | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
@@ -95,9 +96,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const applyData = useCallback((incoming: BootstrapData) => {
     dataRef.current = incoming;
     setData(incoming);
-    const initialDate = incoming.settings.lastDate && isValidYmd(incoming.settings.lastDate) ? incoming.settings.lastDate : todayClamped();
+    const initialDate = incoming.settings.lastDate && isSupportedYmd(incoming.settings.lastDate) ? incoming.settings.lastDate : todayClamped();
     setSelectedDate(initialDate);
-    setCurrentMonth(monthOf(initialDate));
     setActivePageId((prev) => {
       if (prev !== null && incoming.pages.some((p) => p.id === prev)) return prev;
       return null;
@@ -174,12 +174,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const selectDate = useCallback(
     (date: string) => {
-      if (!isValidYmd(date)) return;
+      if (!isSupportedYmd(date)) return;
       setSelectedDate(date);
-      if (date.startsWith(`${YEAR}-`)) setCurrentMonth(monthOf(date));
       void window.api.setSetting('lastDate', date).catch((err) => toast(String(err?.message ?? err), 'error'));
     },
     [toast],
+  );
+
+  const currentYear = yearOf(selectedDate);
+  const currentMonth = monthOf(selectedDate);
+
+  const setCurrentMonth = useCallback(
+    (month: number) => {
+      const m = Math.min(12, Math.max(1, Math.trunc(month)));
+      const day = Math.min(dayOf(selectedDate), daysInMonth(currentYear, m));
+      selectDate(ymd(currentYear, m, day));
+    },
+    [selectDate, selectedDate, currentYear],
+  );
+
+  const setCurrentYear = useCallback(
+    (year: number) => {
+      const y = clampYear(year);
+      const day = Math.min(dayOf(selectedDate), daysInMonth(y, currentMonth));
+      selectDate(ymd(y, currentMonth, day));
+    },
+    [selectDate, selectedDate, currentMonth],
   );
 
   const saveEvent = useCallback(async (input: EventInput) => {
@@ -338,7 +358,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return (
       <div className="boot-screen">
         <div className="boot-card">
-          <div className="boot-logo">2027</div>
+          <div className="boot-logo">27</div>
           {loadError ? (
             <>
               <h2>应用启动失败</h2>
@@ -349,7 +369,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             </>
           ) : (
             <>
-              <h2>正在打开 2027 日历记事本…</h2>
+              <h2>正在打开日历记事本…</h2>
               <p>正在读取本机数据</p>
             </>
           )}
@@ -366,8 +386,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setView,
     selectedDate,
     selectDate,
+    currentYear,
+    setCurrentYear,
     currentMonth,
-    setCurrentMonth: (m: number) => setCurrentMonth(Math.min(12, Math.max(1, m))),
+    setCurrentMonth,
     activePageId,
     setActivePageId,
     toasts,

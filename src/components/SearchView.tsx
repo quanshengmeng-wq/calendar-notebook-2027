@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../state/AppContext';
 import type { SearchKind, SearchResult } from '../shared/types';
-import { YEAR, formatDateHuman, formatRange, getWeeksForYear } from '../lib/date';
+import { formatDateHuman, formatRange, getWeeksForYear, yearOf } from '../lib/date';
 import { highlightText } from '../lib/markdown';
 import { Icon, type IconName } from './Icons';
 
@@ -87,7 +87,7 @@ export function SearchView() {
   const resultDateLabel = (r: SearchResult): string => {
     if (r.date) {
       if (r.kind === 'weekNote') {
-        const week = getWeeksForYear(YEAR, settings.weekStart).find((w) => w.key === r.date);
+        const week = getWeeksForYear(yearOf(r.date), settings.weekStart).find((w) => w.key === r.date);
         if (week) {
           return lang === 'zh'
             ? `第 ${week.index} 周 · ${formatRange(week.start, week.end, 'zh')}`

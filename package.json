@@ -1,6 +1,6 @@
 {
   "name": "calendar-notebook-2027",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "2027 Calendar Notebook — 2027 日历记事本",
   "private": true,
   "main": "dist-electron/electron/main.js",

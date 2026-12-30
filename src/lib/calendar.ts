@@ -19,6 +19,9 @@ export function holidayLookup(dataset: HolidayDataset | null | undefined): Map<s
   const map = new Map<string, HolidayDay>();
   if (!dataset) return map;
   for (const item of dataset.holidays) map.set(item.date, item);
+  for (const extra of dataset.extraYears ?? []) {
+    for (const item of extra.holidays) map.set(item.date, item);
+  }
   return map;
 }
 

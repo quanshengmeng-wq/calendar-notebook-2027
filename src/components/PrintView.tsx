@@ -1,14 +1,16 @@
 import { useMemo, useState } from 'react';
 import { useApp } from '../state/AppContext';
 import type { CalendarEvent, NotebookPage, PrintScope } from '../shared/types';
-import { YEAR, formatMonthTitle, formatTimestamp, getMonthMatrix, weekdayName } from '../lib/date';
+import { formatMonthTitle, formatTimestamp, getMonthMatrix, isSupportedYear, weekdayName } from '../lib/date';
 import { holidayLookup } from '../lib/calendar';
 import { renderMarkdown } from '../lib/markdown';
 import { Icon } from './Icons';
+import { YearSelect } from './YearSelect';
 
 type ScopeKind = PrintScope['kind'];
 
 function PrintMiniMonth({
+  year,
   month,
   eventsByDate,
   holidayMap,
@@ -16,6 +18,7 @@ function PrintMiniMonth({
   lang,
   compact,
 }: {
+  year: number;
   month: number;
   eventsByDate: Map<string, CalendarEvent[]>;
   holidayMap: Map<string, { type: string; name: string }>;
@@ -23,11 +26,12 @@ function PrintMiniMonth({
   lang: 'zh' | 'en';
   compact: boolean;
 }) {
-  const cells = useMemo(() => getMonthMatrix(YEAR, month, weekStart), [month, weekStart]);
+  const cells = useMemo(() => getMonthMatrix(year, month, weekStart), [year, month, weekStart]);
   const weekdays = weekStart === 0 ? [0, 1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 0];
+  const monthPrefix = `${year}-${String(month).padStart(2, '0')}-`;
   return (
     <div className={`print-mini-month ${compact ? 'compact' : ''}`}>
-      <div className="print-month-title">{formatMonthTitle(YEAR, month, lang)}</div>
+      <div className="print-month-title">{formatMonthTitle(year, month, lang)}</div>
       <div className="print-weekdays">
         {weekdays.map((w) => (
           <span key={w}>{weekdayName(w, lang).replace('周', '')}</span>
@@ -35,7 +39,7 @@ function PrintMiniMonth({
       </div>
       <div className="print-month-grid">
         {cells.map((c) => {
-          const inMonth = c.date.startsWith(`${YEAR}-${String(month).padStart(2, '0')}-`);
+          const inMonth = c.date.startsWith(monthPrefix);
           const hol = holidayMap.get(c.date);
           const count = (eventsByDate.get(c.date) ?? []).length;
           return (
@@ -51,7 +55,8 @@ function PrintMiniMonth({
   );
 }
 
-function PrintMonthDetail({ month, events, notes, holidayMap, weekStart, lang }: {
+function PrintMonthDetail({ year, month, events, notes, holidayMap, weekStart, lang }: {
+  year: number;
   month: number;
   events: CalendarEvent[];
   notes: { date: string; content: string }[];
@@ -68,13 +73,14 @@ function PrintMonthDetail({ month, events, notes, holidayMap, weekStart, lang }:
     }
     return map;
   }, [events]);
-  const monthEvents = useMemo(() => events.filter((e) => e.date.startsWith(`${YEAR}-${String(month).padStart(2, '0')}-`)).sort((a, b) => a.date.localeCompare(b.date) || (a.startTime ?? '').localeCompare(b.startTime ?? '')), [events, month]);
-  const monthNotes = useMemo(() => notes.filter((n) => n.date.startsWith(`${YEAR}-${String(month).padStart(2, '0')}-`)), [notes, month]);
+  const monthPrefix = `${year}-${String(month).padStart(2, '0')}-`;
+  const monthEvents = useMemo(() => events.filter((e) => e.date.startsWith(monthPrefix)).sort((a, b) => a.date.localeCompare(b.date) || (a.startTime ?? '').localeCompare(b.startTime ?? '')), [events, monthPrefix]);
+  const monthNotes = useMemo(() => notes.filter((n) => n.date.startsWith(monthPrefix)), [notes, monthPrefix]);
 
   return (
     <div className="print-month-detail">
       <div className="print-month-cal">
-        <PrintMiniMonth month={month} eventsByDate={eventsByDate} holidayMap={holidayMap} weekStart={weekStart} lang={lang} compact={false} />
+        <PrintMiniMonth year={year} month={month} eventsByDate={eventsByDate} holidayMap={holidayMap} weekStart={weekStart} lang={lang} compact={false} />
       </div>
       <div className="print-events-section">
         <h3>{lang === 'zh' ? '本月日程' : 'Events this month'}</h3>
@@ -128,10 +134,11 @@ function PrintPageBody({ page, lang }: { page: NotebookPage; lang: 'zh' | 'en' }
 }
 
 export function PrintView() {
-  const { t, settings, data, currentMonth, activePageId, printInitialScope, closePrint, toast } = useApp();
+  const { t, settings, data, currentYear, currentMonth, activePageId, printInitialScope, closePrint, toast } = useApp();
   const lang = settings.language;
   const init = printInitialScope;
   const [kind, setKind] = useState<ScopeKind>(init?.kind ?? 'year');
+  const [printYear, setPrintYear] = useState<number>(init?.year && isSupportedYear(init.year) ? init.year : currentYear);
   const [month, setMonth] = useState<number>(Math.min(12, Math.max(1, init?.month ?? currentMonth)));
   const [pageId, setPageId] = useState<number | null>(init?.pageId ?? activePageId ?? data.pages[0]?.id ?? null);
   const [busy, setBusy] = useState<'pdf' | 'print' | null>(null);
@@ -151,10 +158,10 @@ export function PrintView() {
   const sortedPages = useMemo(() => [...data.pages].sort((a, b) => a.createdAt.localeCompare(b.createdAt)), [data.pages]);
 
   const defaultFileName = (() => {
-    if (kind === 'year') return lang === 'zh' ? '2027年历.pdf' : '2027-year-overview.pdf';
-    if (kind === 'month') return lang === 'zh' ? `${YEAR}年${month}月日历.pdf` : `2027-${String(month).padStart(2, '0')}-calendar.pdf`;
+    if (kind === 'year') return lang === 'zh' ? `${printYear}年历.pdf` : `${printYear}-year-overview.pdf`;
+    if (kind === 'month') return lang === 'zh' ? `${printYear}年${month}月日历.pdf` : `${printYear}-${String(month).padStart(2, '0')}-calendar.pdf`;
     if (kind === 'page') return `note-${(selectedPage?.title || 'untitled').replace(/[\\/:*?"<>|]/g, '_').slice(0, 40)}.pdf`;
-    return lang === 'zh' ? '2027笔记本.pdf' : '2027-notebook.pdf';
+    return lang === 'zh' ? `${printYear}笔记本.pdf` : `${printYear}-notebook.pdf`;
   })();
 
   const waitForPaint = () =>
@@ -223,19 +230,25 @@ export function PrintView() {
           <label className="print-option">
             <span>{t('print.scope')}</span>
             <select value={kind} onChange={(e) => setKind(e.target.value as ScopeKind)}>
-              <option value="year">{t('print.scope.year')}</option>
+              <option value="year">{t('print.scope.year', { year: printYear })}</option>
               <option value="month">{t('print.scope.month')}</option>
               <option value="page" disabled={data.pages.length === 0}>{t('print.scope.page')}</option>
               <option value="allPages" disabled={data.pages.length === 0}>{t('print.scope.allPages')}</option>
             </select>
           </label>
+          {(kind === 'year' || kind === 'month') && (
+            <label className="print-option">
+              <span>{t('print.yearLabel')}</span>
+              <YearSelect value={printYear} onChange={setPrintYear} ariaLabel={t('print.yearLabel')} className="print-select" />
+            </label>
+          )}
           {kind === 'month' && (
             <label className="print-option">
               <span>{t('print.monthLabel')}</span>
               <select value={month} onChange={(e) => setMonth(Number(e.target.value))}>
                 {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                   <option key={m} value={m}>
-                    {formatMonthTitle(YEAR, m, lang)}
+                    {formatMonthTitle(printYear, m, lang)}
                   </option>
                 ))}
               </select>
@@ -277,14 +290,14 @@ export function PrintView() {
             <div className="print-year">
               <div className="print-doc-head">
                 <div>
-                  <div className="print-doc-kicker">{lang === 'zh' ? '2027 日历记事本 · 年历总览' : '2027 Calendar Notebook · Year overview'}</div>
-                  <h1>{t('year.title')}</h1>
+                  <div className="print-doc-kicker">{lang === 'zh' ? `${printYear} 日历记事本 · 年历总览` : `${printYear} Calendar Notebook · Year overview`}</div>
+                  <h1>{t('year.title', { year: printYear })}</h1>
                 </div>
-                <div className="print-doc-brand">27</div>
+                <div className="print-doc-brand">{String(printYear).slice(-2)}</div>
               </div>
               <div className="print-year-grid">
                 {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                  <PrintMiniMonth key={m} month={m} eventsByDate={eventsByDate} holidayMap={holidayMap} weekStart={settings.weekStart} lang={lang} compact />
+                  <PrintMiniMonth key={m} year={printYear} month={m} eventsByDate={eventsByDate} holidayMap={holidayMap} weekStart={settings.weekStart} lang={lang} compact />
                 ))}
               </div>
               <div className="print-legend">
@@ -299,18 +312,18 @@ export function PrintView() {
             <div className="print-month-doc">
               <div className="print-doc-head">
                 <div>
-                  <div className="print-doc-kicker">{lang === 'zh' ? '2027 日历记事本 · 月历与日程' : '2027 Calendar Notebook · Month & events'}</div>
-                  <h1>{formatMonthTitle(YEAR, month, lang)}</h1>
+                  <div className="print-doc-kicker">{lang === 'zh' ? `${printYear} 日历记事本 · 月历与日程` : `${printYear} Calendar Notebook · Month & events`}</div>
+                  <h1>{formatMonthTitle(printYear, month, lang)}</h1>
                 </div>
-                <div className="print-doc-brand">27</div>
+                <div className="print-doc-brand">{String(printYear).slice(-2)}</div>
               </div>
-              <PrintMonthDetail month={month} events={data.events} notes={data.dayNotes} holidayMap={holidayMap} weekStart={settings.weekStart} lang={lang} />
+              <PrintMonthDetail year={printYear} month={month} events={data.events} notes={data.dayNotes} holidayMap={holidayMap} weekStart={settings.weekStart} lang={lang} />
             </div>
           )}
 
           {kind === 'page' && selectedPage && (
             <div className="print-single-page">
-              <div className="print-doc-kicker">{lang === 'zh' ? '2027 日历记事本 · 笔记' : '2027 Calendar Notebook · Note'}</div>
+              <div className="print-doc-kicker">{lang === 'zh' ? '日历记事本 · 笔记' : 'Calendar Notebook · Note'}</div>
               <PrintPageBody page={selectedPage} lang={lang} />
             </div>
           )}
@@ -319,11 +332,11 @@ export function PrintView() {
             <div className="print-all-pages">
               <div className="print-doc-head print-cover">
                 <div>
-                  <div className="print-doc-kicker">{lang === 'zh' ? '2027 日历记事本' : '2027 Calendar Notebook'}</div>
+                  <div className="print-doc-kicker">{lang === 'zh' ? `${printYear} 日历记事本` : `${printYear} Calendar Notebook`}</div>
                   <h1>{lang === 'zh' ? '笔记本合集' : 'Notebook Collection'}</h1>
                   <p>{lang === 'zh' ? `共 ${sortedPages.length} 篇笔记` : `${sortedPages.length} notes`}</p>
                 </div>
-                <div className="print-doc-brand">27</div>
+                <div className="print-doc-brand">{String(printYear).slice(-2)}</div>
               </div>
               {sortedPages.length === 0 ? (
                 <p className="print-empty">{lang === 'zh' ? '笔记本中还没有笔记。' : 'There are no notes yet.'}</p>

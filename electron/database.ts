@@ -21,7 +21,7 @@ import type {
   ViewName,
   WeekNote,
 } from '../src/shared/types';
-import { validateHolidayDataset, isValidYmd } from './holidays';
+import { validateHolidayDataset, isValidYmd, mergeHolidayDatasets } from './holidays';
 
 export const DEFAULT_SETTINGS: AppSettings = {
   weekStart: 1,
@@ -843,7 +843,8 @@ export class DatabaseService {
     } catch (err) {
       throw new Error(`JSON 解析失败：${(err as Error).message}`);
     }
-    return this.storeHolidays(validateHolidayDataset(parsed));
+    const incoming = validateHolidayDataset(parsed);
+    return this.storeHolidays(mergeHolidayDatasets(this.getHolidays(), incoming));
   }
 
   resetHolidays(): HolidayDataset {

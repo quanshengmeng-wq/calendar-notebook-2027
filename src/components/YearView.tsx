@@ -1,21 +1,26 @@
 import { useMemo } from 'react';
 import { useApp } from '../state/AppContext';
 import { getDayMeta, holidayLookup } from '../lib/calendar';
-import { YEAR, formatMonthTitle, getMonthMatrix, monthOf, toYmd } from '../lib/date';
+import { MAX_YEAR, MIN_YEAR, dayOf, daysInMonth, daysInYear, formatMonthTitle, getMonthMatrix, monthOf, todayClamped, ymd } from '../lib/date';
 import { Icon } from './Icons';
+import { YearSelect } from './YearSelect';
 
 export function YearView() {
-  const { settings, t, selectedDate, selectDate, setView, data } = useApp();
+  const { settings, t, currentYear, setCurrentYear, selectedDate, selectDate, setView, data } = useApp();
   const lang = settings.language;
   const weekStart = settings.weekStart;
-  const today = toYmd(new Date());
+  const today = todayClamped();
 
   const holidays = useMemo(() => holidayLookup(data.holidays), [data.holidays]);
   const eventDates = useMemo(() => new Set(data.events.map((e) => e.date)), [data.events]);
-  const yearMeta = getDayMeta(`${YEAR}-06-15`, holidays);
+  const yearMeta = getDayMeta(ymd(currentYear, 6, 15), holidays);
 
-  const holidayCount = data.holidays.holidays.filter((h) => h.type === 'holiday').length;
-  const workCount = data.holidays.holidays.filter((h) => h.type === 'workday').length;
+  const yearHolidays = useMemo(
+    () => Array.from(holidays.values()).filter((h) => h.date.startsWith(`${currentYear}-`)),
+    [holidays, currentYear],
+  );
+  const holidayCount = yearHolidays.filter((h) => h.type === 'holiday').length;
+  const workCount = yearHolidays.filter((h) => h.type === 'workday').length;
 
   const weekdays = weekStart === 0 ? [0, 1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 0];
   const zhShort = ['日', '一', '二', '三', '四', '五', '六'];
@@ -23,8 +28,8 @@ export function YearView() {
 
   const openMonth = (m: number) => {
     setView('month');
-    const day = Math.min(Number(selectedDate.slice(8, 10)), new Date(YEAR, m, 0).getDate());
-    selectDate(`${YEAR}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`);
+    const day = Math.min(dayOf(selectedDate), daysInMonth(currentYear, m));
+    selectDate(ymd(currentYear, m, day));
   };
 
   return (
@@ -32,32 +37,43 @@ export function YearView() {
       <div className="view-head year-head">
         <div>
           <div className="eyebrow">{lang === 'zh' ? `${yearMeta.ganzhi} · ${yearMeta.zodiac}年` : `Year of the ${yearMeta.zodiac === '羊' ? 'Goat' : yearMeta.zodiac}`}</div>
-          <h1 className="view-title">{t('year.title')}</h1>
+          <h1 className="view-title">{t('year.title', { year: currentYear })}</h1>
           <div className="view-sub">{t('year.hint')}</div>
         </div>
-        <div className="year-stats">
-          <div className="stat-pill">
-            <span className="stat-num">365</span>
-            <span className="stat-label">{lang === 'zh' ? '天' : 'days'}</span>
+        <div className="year-head-right">
+          <div className="year-nav">
+            <button className="icon-btn round" aria-label={t('year.prev')} title={t('year.prev')} disabled={currentYear <= MIN_YEAR} onClick={() => setCurrentYear(currentYear - 1)}>
+              <Icon name="left" />
+            </button>
+            <YearSelect value={currentYear} onChange={setCurrentYear} ariaLabel={t('year.select')} />
+            <button className="icon-btn round" aria-label={t('year.next')} title={t('year.next')} disabled={currentYear >= MAX_YEAR} onClick={() => setCurrentYear(currentYear + 1)}>
+              <Icon name="right" />
+            </button>
           </div>
-          <div className="stat-pill">
-            <span className="stat-num">{holidayCount}</span>
-            <span className="stat-label">{lang === 'zh' ? '天放假' : 'days off'}</span>
-          </div>
-          <div className="stat-pill">
-            <span className="stat-num">{workCount}</span>
-            <span className="stat-label">{lang === 'zh' ? '天调休上班' : 'workdays'}</span>
+          <div className="year-stats">
+            <div className="stat-pill">
+              <span className="stat-num">{daysInYear(currentYear)}</span>
+              <span className="stat-label">{lang === 'zh' ? '天' : 'days'}</span>
+            </div>
+            <div className="stat-pill">
+              <span className="stat-num">{holidayCount}</span>
+              <span className="stat-label">{lang === 'zh' ? '天放假' : 'days off'}</span>
+            </div>
+            <div className="stat-pill">
+              <span className="stat-num">{workCount}</span>
+              <span className="stat-label">{lang === 'zh' ? '天调休上班' : 'workdays'}</span>
+            </div>
           </div>
         </div>
       </div>
 
       <div className="year-grid">
         {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => {
-          const cells = getMonthMatrix(YEAR, m, weekStart);
+          const cells = getMonthMatrix(currentYear, m, weekStart);
           return (
             <div key={m} className={`year-month ${m === monthOf(selectedDate) ? 'current' : ''}`}>
-              <button className="year-month-head" onClick={() => openMonth(m)} title={formatMonthTitle(YEAR, m, lang)}>
-                <span className="year-month-name">{formatMonthTitle(YEAR, m, lang)}</span>
+              <button className="year-month-head" onClick={() => openMonth(m)} title={formatMonthTitle(currentYear, m, lang)}>
+                <span className="year-month-name">{formatMonthTitle(currentYear, m, lang)}</span>
                 <span className="year-month-go">
                   {lang === 'zh' ? '查看' : 'Open'} <Icon name="right" size={13} />
                 </span>
@@ -71,7 +87,7 @@ export function YearView() {
               </div>
               <div className="year-days">
                 {cells.map((cell) => {
-                  const inYear = cell.date.startsWith(`${YEAR}-`);
+                  const inYear = cell.date.startsWith(`${currentYear}-`);
                   const meta = getDayMeta(cell.date, holidays);
                   const off = meta.holiday?.type === 'holiday';
                   const work = meta.holiday?.type === 'workday';

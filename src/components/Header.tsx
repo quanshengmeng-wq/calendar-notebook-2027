@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../state/AppContext';
 import type { ViewName } from '../shared/types';
-import { toYmd } from '../lib/date';
+import { todayClamped } from '../lib/date';
 import { Icon, type IconName } from './Icons';
 
 const NAV: { view: ViewName; labelKey: string; icon: IconName }[] = [
@@ -14,8 +14,7 @@ const NAV: { view: ViewName; labelKey: string; icon: IconName }[] = [
 ];
 
 export function Header() {
-  const { t, settings, view, setView, selectDate, toast, currentMonth, activePageId, openPrint, data, cloudOpen, openCloud, closeCloud } = useApp();
-  const today = toYmd(new Date());
+  const { t, settings, view, setView, selectDate, currentYear, currentMonth, activePageId, openPrint, data, cloudOpen, openCloud, closeCloud } = useApp();
   const zh = settings.language === 'zh';
   const [zoom, setZoom] = useState(1);
 
@@ -32,28 +31,23 @@ export function Header() {
 
   const handleToday = () => {
     setView('month');
-    if (today.startsWith('2027-')) {
-      selectDate(today);
-    } else {
-      selectDate('2027-01-01');
-      toast(settings.language === 'zh' ? `今天（${today}）不在 2027 年内，已回到 2027 年 1 月` : `Today (${today}) is outside 2027 — showing January 2027`, 'info');
-    }
+    selectDate(todayClamped());
   };
 
   const handlePrint = () => {
-    if (view === 'month') openPrint({ kind: 'month', month: currentMonth });
+    if (view === 'month') openPrint({ kind: 'month', year: currentYear, month: currentMonth });
     else if (view === 'notebook' && activePageId && data.pages.some((p) => p.id === activePageId)) openPrint({ kind: 'page', pageId: activePageId });
-    else openPrint({ kind: 'year' });
+    else openPrint({ kind: 'year', year: currentYear });
   };
 
   return (
     <header className="topbar">
       <div className="brand">
         <div className="brand-mark" aria-hidden="true">
-          <span>27</span>
+          <span>{String(currentYear).slice(-2)}</span>
         </div>
         <div className="brand-text">
-          <div className="brand-title">{t('app.title')}</div>
+          <div className="brand-title">{t('app.title', { year: currentYear })}</div>
           <div className="brand-sub">{t('app.subtitle')}</div>
         </div>
       </div>

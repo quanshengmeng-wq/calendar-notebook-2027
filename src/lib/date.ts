@@ -1,4 +1,6 @@
-export const YEAR = 2027;
+export const DEFAULT_YEAR = 2027;
+export const MIN_YEAR = 1900;
+export const MAX_YEAR = 2100;
 
 export interface MonthCell {
   date: string;
@@ -47,6 +49,51 @@ export function addDays(value: string, days: number): string {
 
 export function daysInMonth(year: number, month: number): number {
   return new Date(year, month, 0).getDate();
+}
+
+export function isLeapYear(year: number): boolean {
+  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+}
+
+export function daysInYear(year: number): number {
+  return isLeapYear(year) ? 366 : 365;
+}
+
+export function isSupportedYear(year: number): boolean {
+  return Number.isInteger(year) && year >= MIN_YEAR && year <= MAX_YEAR;
+}
+
+export function clampYear(year: number): number {
+  return Math.min(MAX_YEAR, Math.max(MIN_YEAR, Math.trunc(year)));
+}
+
+export function isSupportedYmd(value: string | undefined | null): boolean {
+  return isValidYmd(value) && isSupportedYear(yearOf(value as string));
+}
+
+/** Shifts a date by whole months, keeping the day-of-month where possible and clamping across year boundaries. */
+export function shiftMonth(value: string, delta: number): string {
+  const y = yearOf(value);
+  const m = monthOf(value);
+  const total = y * 12 + (m - 1) + delta;
+  let ny = Math.floor(total / 12);
+  const nm = ((total % 12) + 12) % 12 + 1;
+  if (ny < MIN_YEAR) ny = MIN_YEAR;
+  if (ny > MAX_YEAR) ny = MAX_YEAR;
+  const day = Math.min(dayOf(value), daysInMonth(ny, nm));
+  return ymd(ny, nm, day);
+}
+
+/** Shifts a date by whole years, clamping Feb 29 to Feb 28 in non-leap years. */
+export function shiftYear(value: string, delta: number): string {
+  const ny = clampYear(yearOf(value) + delta);
+  const nm = monthOf(value);
+  const day = Math.min(dayOf(value), daysInMonth(ny, nm));
+  return ymd(ny, nm, day);
+}
+
+export function dayOf(value: string): number {
+  return Number(value.slice(8, 10));
 }
 
 export function weekdayOf(value: string): number {
@@ -106,7 +153,8 @@ export function weekKeyOf(date: string, weekStart: 0 | 1): string {
 
 export function todayClamped(): string {
   const today = toYmd(new Date());
-  return today.startsWith(`${YEAR}-`) ? today : `${YEAR}-01-01`;
+  if (isSupportedYmd(today)) return today;
+  return yearOf(today) > MAX_YEAR ? ymd(MAX_YEAR, 12, 31) : ymd(MIN_YEAR, 1, 1);
 }
 
 export function monthOf(date: string): number {
@@ -149,9 +197,17 @@ export function formatDateHuman(value: string, lang: 'zh' | 'en', withWeekday = 
 export function formatRange(start: string, end: string, lang: 'zh' | 'en'): string {
   const a = fromYmd(start);
   const b = fromYmd(end);
-  if (lang === 'zh') return `${a.getFullYear()}年${a.getMonth() + 1}月${a.getDate()}日 – ${b.getMonth() + 1}月${b.getDate()}日`;
+  if (lang === 'zh') {
+    if (a.getFullYear() === b.getFullYear()) {
+      return `${a.getFullYear()}年${a.getMonth() + 1}月${a.getDate()}日 – ${b.getMonth() + 1}月${b.getDate()}日`;
+    }
+    return `${a.getFullYear()}年${a.getMonth() + 1}月${a.getDate()}日 – ${b.getFullYear()}年${b.getMonth() + 1}月${b.getDate()}日`;
+  }
   const sameMonth = a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear();
   if (sameMonth) return `${monthName(a.getMonth() + 1, 'en')} ${a.getDate()} – ${b.getDate()}, ${b.getFullYear()}`;
+  if (a.getFullYear() !== b.getFullYear()) {
+    return `${monthName(a.getMonth() + 1, 'en')} ${a.getDate()}, ${a.getFullYear()} – ${monthName(b.getMonth() + 1, 'en')} ${b.getDate()}, ${b.getFullYear()}`;
+  }
   return `${monthName(a.getMonth() + 1, 'en')} ${a.getDate()} – ${monthName(b.getMonth() + 1, 'en')} ${b.getDate()}, ${b.getFullYear()}`;
 }
 

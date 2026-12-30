@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../state/AppContext';
 import type { CalendarEvent, EventColor } from '../shared/types';
-import { YEAR, isValidYmd, pad2 } from '../lib/date';
+import { dayOf, daysInMonth, isSupportedYmd, monthOf, pad2, ymd, yearOf } from '../lib/date';
 import { Icon } from './Icons';
+import { YearSelect } from './YearSelect';
 
 const COLORS: { key: EventColor; labelKey: string }[] = [
   { key: 'blue', labelKey: 'color.blue' },
@@ -38,8 +39,8 @@ function EventForm({ date, event }: { date: string; event: CalendarEvent | null 
       setError(t('day.titleRequired'));
       return;
     }
-    if (!isValidYmd(formDate) || !formDate.startsWith(`${YEAR}-`)) {
-      setError(t('day.outsideYear'));
+    if (!isSupportedYmd(formDate)) {
+      setError(t('day.invalidDate'));
       return;
     }
     if (!allDay) {
@@ -74,7 +75,20 @@ function EventForm({ date, event }: { date: string; event: CalendarEvent | null 
     }
   };
 
-  const years = [YEAR - 1, YEAR, YEAR + 1];
+  const formYear = yearOf(formDate);
+  const formMonth = monthOf(formDate);
+
+  const changeYear = (year: number) => {
+    const day = Math.min(dayOf(formDate), daysInMonth(year, formMonth));
+    setFormDate(ymd(year, formMonth, day));
+    setError('');
+  };
+
+  const changeMonth = (month: number) => {
+    const day = Math.min(dayOf(formDate), daysInMonth(formYear, month));
+    setFormDate(ymd(formYear, month, day));
+    setError('');
+  };
 
   return (
     <div className="modal-overlay" onMouseDown={(e) => e.target === e.currentTarget && closeEventModal()}>
@@ -111,22 +125,11 @@ function EventForm({ date, event }: { date: string; event: CalendarEvent | null 
             <label className="field grow-2">
               <span className="field-label">{t('day.eventDate')}</span>
               <div className="date-select-wrap">
+                <YearSelect value={formYear} onChange={changeYear} ariaLabel="year" className="input" />
                 <select
                   className="input"
-                  value={formDate.slice(0, 4)}
-                  onChange={(e) => setFormDate(`${e.target.value}-${formDate.slice(5)}`)}
-                  aria-label="year"
-                >
-                  {years.map((y) => (
-                    <option key={y} value={y}>
-                      {y}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  className="input"
-                  value={Number(formDate.slice(5, 7))}
-                  onChange={(e) => setFormDate(`${formDate.slice(0, 4)}-${pad2(Number(e.target.value))}-${formDate.slice(8)}`)}
+                  value={formMonth}
+                  onChange={(e) => changeMonth(Number(e.target.value))}
                   aria-label="month"
                 >
                   {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
@@ -141,7 +144,7 @@ function EventForm({ date, event }: { date: string; event: CalendarEvent | null 
                   onChange={(e) => setFormDate(`${formDate.slice(0, 8)}${pad2(Number(e.target.value))}`)}
                   aria-label="day"
                 >
-                  {Array.from({ length: new Date(Number(formDate.slice(0, 4)), Number(formDate.slice(5, 7)), 0).getDate() }, (_, i) => i + 1).map((d) => (
+                  {Array.from({ length: daysInMonth(formYear, formMonth) }, (_, i) => i + 1).map((d) => (
                     <option key={d} value={d}>
                       {d}
                     </option>

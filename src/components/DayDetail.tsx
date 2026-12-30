@@ -41,7 +41,6 @@ export function DayDetail() {
 
   const dt = fromYmd(selectedDate);
   const isToday = selectedDate === today;
-  const inYear = selectedDate.startsWith('2027-');
   const holiday = meta.holiday;
 
   const handleDelete = async (ev: CalendarEvent) => {
@@ -67,7 +66,6 @@ export function DayDetail() {
               {isToday && <span className="tag tag-accent">{lang === 'zh' ? '今天' : 'Today'}</span>}
               {holiday?.type === 'holiday' && <span className="tag tag-off">{holiday.name} · {t('day.restDay')}</span>}
               {holiday?.type === 'workday' && <span className="tag tag-work">{holiday.name} · {t('day.adjustedWorkday')}</span>}
-              {!inYear && <span className="tag">{t('day.outsideYear')}</span>}
             </div>
           </div>
         </div>

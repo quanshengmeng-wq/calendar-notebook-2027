@@ -746,7 +746,8 @@ p {
 }
 
 .month-nav-label {
-  min-width: 62px;
+  min-width: 112px;
+  white-space: nowrap;
   text-align: center;
   font-family: var(--font-serif);
   font-size: 15px;
@@ -1513,6 +1514,38 @@ p {
 }
 
 /* ---------- year view ---------- */
+.year-head-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.year-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.year-select {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  padding: 7px 10px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+}
+
+.year-select:hover,
+.year-select:focus-visible {
+  border-color: var(--border-strong);
+}
+
 .year-stats {
   display: flex;
   gap: 8px;

@@ -316,11 +316,22 @@ test('节假日数据：导入、非法拒绝、恢复内嵌默认', async (t) =
 
   assert.throws(() => db.importHolidays('{oops'), /JSON 解析失败/);
   assert.throws(() => db.importHolidays('{}'), /节假日数据格式不正确/);
-  assert.throws(() => db.importHolidays(JSON.stringify({ ...custom, year: 2028 })), /year 必须为 2027/);
+  assert.throws(() => db.importHolidays(JSON.stringify({ ...custom, year: 2028 })), /必须属于 2028 年/);
+
+  const custom2028 = {
+    ...custom,
+    year: 2028,
+    version: 'custom-2028',
+    holidays: [{ date: '2028-01-01', name: '新年测试', type: 'holiday' }],
+  };
+  const merged = db.importHolidays(JSON.stringify(custom2028));
+  assert.deepEqual(merged, { ...custom, extraYears: [custom2028] });
+  assert.deepEqual(db.getHolidays(), { ...custom, extraYears: [custom2028] });
 
   const reset = db.resetHolidays();
   assert.deepEqual(reset, bundled);
   assert.equal(reset.holidays.length, 34);
+  assert.equal(reset.extraYears, undefined);
 });
 
 test('快照：手动快照、名称校验、恢复与自动保留最近 7 份', async (t) => {

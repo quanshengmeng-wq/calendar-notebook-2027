@@ -108,13 +108,18 @@ export interface HolidayDay {
   note?: string;
 }
 
-export interface HolidayDataset {
+export interface HolidayYearData {
   year: number;
   version: string;
   source: string;
   sourceUrl: string;
   updatedAt: string;
   holidays: HolidayDay[];
+}
+
+export interface HolidayDataset extends HolidayYearData {
+  /** Additional year datasets imported beyond the bundled primary year. */
+  extraYears?: HolidayYearData[];
 }
 
 export interface SnapshotInfo {
@@ -148,6 +153,7 @@ export interface SearchResult {
 
 export interface PrintScope {
   kind: 'year' | 'month' | 'page' | 'allPages';
+  year?: number;
   month?: number;
   pageId?: number;
 }

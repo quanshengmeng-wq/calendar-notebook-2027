@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useApp } from '../state/AppContext';
 import type { CalendarEvent } from '../shared/types';
 import { getDayMeta, holidayLookup, sortEvents, timeToMinutes } from '../lib/calendar';
-import { YEAR, formatDateHuman, formatRange, fromYmd, getWeeksForYear, pad2, startOfWeek, toYmd, weekdayName } from '../lib/date';
+import { addDays, formatDateHuman, formatRange, fromYmd, getWeekDays, getWeeksForYear, isSupportedYmd, pad2, startOfWeek, todayClamped, weekdayName, yearOf } from '../lib/date';
 import { useNoteAutosave } from '../hooks/useNoteAutosave';
 import { Icon } from './Icons';
 import { SaveBadge } from './SaveBadge';
@@ -69,15 +69,17 @@ export function WeekView() {
   const { settings, t, selectedDate, selectDate, data, openEventModal, saveWeekNote } = useApp();
   const lang = settings.language;
   const weekStart = settings.weekStart;
-  const today = toYmd(new Date());
+  const today = todayClamped();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const selectedYear = yearOf(selectedDate);
 
-  const weeks = useMemo(() => getWeeksForYear(YEAR, weekStart), [weekStart]);
+  const weeks = useMemo(() => getWeeksForYear(selectedYear, weekStart), [selectedYear, weekStart]);
   const week = useMemo(() => {
     const found = weeks.find((w) => w.days.includes(selectedDate));
     if (found) return found;
     const start = startOfWeek(selectedDate, weekStart);
-    return { index: 1, start, end: start, days: Array.from({ length: 7 }, (_, i) => start), key: start };
+    const days = getWeekDays(start);
+    return { index: 1, start, end: days[6], days, key: start };
   }, [weeks, selectedDate, weekStart]);
 
   const holidays = useMemo(() => holidayLookup(data.holidays), [data.holidays]);
@@ -98,22 +100,20 @@ export function WeekView() {
     if (scrollRef.current) scrollRef.current.scrollTop = 7.2 * HOUR_H;
   }, [week.key]);
 
-  const idx = weeks.findIndex((w) => w.key === week.key);
-  const canPrev = idx > 0;
-  const canNext = idx >= 0 && idx < weeks.length - 1;
-
   const offsetInWeek = (() => {
-    const diff = weeks[idx]?.days.indexOf(selectedDate) ?? -1;
+    const diff = week.days.indexOf(selectedDate);
     if (diff >= 0) return diff;
     const a = fromYmd(week.start);
     const b = fromYmd(selectedDate);
     return Math.min(6, Math.max(0, Math.round((b.getTime() - a.getTime()) / 86400000)));
   })();
+  const canPrev = isSupportedYmd(addDays(week.start, -7 + offsetInWeek));
+  const canNext = isSupportedYmd(addDays(week.start, 7 + offsetInWeek));
 
   const goWeek = (delta: number) => {
-    const target = weeks[Math.max(0, Math.min(weeks.length - 1, idx + delta))];
-    if (!target) return;
-    selectDate(target.days[offsetInWeek]);
+    const target = addDays(week.start, delta * 7 + offsetInWeek);
+    if (!isSupportedYmd(target)) return;
+    selectDate(target);
   };
 
   const now = new Date();
@@ -124,7 +124,7 @@ export function WeekView() {
     <div className="view week-view">
       <div className="view-head week-head">
         <div>
-          <div className="eyebrow">{YEAR} · {lang === 'zh' ? '周计划' : 'Weekly Planner'}</div>
+          <div className="eyebrow">{selectedYear} · {lang === 'zh' ? '周计划' : 'Weekly Planner'}</div>
           <h1 className="view-title">{t('week.title', { n: week.index })}</h1>
           <div className="view-sub">{formatRange(week.start, week.end, lang)}</div>
         </div>
