@@ -167,7 +167,7 @@ release/             打包产物（安装版 / 便携 zip / win-unpacked）
 
 源码位于 `android/`，使用 Kotlin + Jetpack Compose 实现（minSdk 26 / Android 8.0+，targetSdk 35，包名 `com.personal.calendarnotebook2027`，应用名 `2027 日历记事本`）。已实现：
 
-- **1.6.0 界面语言**（2026-12-31）：设置页新增「界面语言 / 与桌面端同步」切换（简体中文 / English），语言字段 `language` 随家庭设置同步双向生效；新增 `I18n.kt`（150 余条静态中→英翻译、动态日期/同步状态正则与 `Text` 包装组件）和 `I18nTest.kt`，JVM 单元测试共 14 项全通过。产物：已签名 release APK `release\CalendarNotebook2027-Android-1.6.0.apk`（6,938,116 字节，SHA-256 `33d88c2ab37702efc1a9ca0cb486103cd86c894eac32f5ec4870fc875a370c11`，versionCode 7 / versionName 1.6.0，v2 签名通过）、debug APK `release\CalendarNotebook2027-Android-1.6.0-debug.apk`（9,379,693 字节，SHA-256 `8954d57330dbfa02bf9b8480c4573b3630d9e8c0443b062c38874fd8343fae6e`）
+- **1.6.0 界面语言**（2026-12-31）：设置页新增「界面语言 / 与桌面端同步」切换（简体中文 / English），语言字段 `language` 随家庭设置同步双向生效；新增 `I18n.kt`（150 余条静态中→英翻译、动态日期/同步状态正则与 `Text` 包装组件）和 `I18nTest.kt`，JVM 单元测试共 14 项全通过。产物：已签名 release APK `release\CalendarNotebook2027-Android-1.6.0.apk`（6,938,116 字节，SHA-256 `33d88c2ab37702efc1a9ca0cb486103cd86c894eac32f5ec4870fc875a370c11`，versionCode 7 / versionName 1.6.0，v2 签名通过）、debug APK `release\CalendarNotebook2027-Android-1.6.0-debug.apk`（9,379,693 字节，SHA-256 `8954d57330dbfa02bf9b8480c4573b3630d9e8c0443b062c38874fd8343fae6e`）。提交 `c6ab8da` 已推送 GitHub / Gitee 并发布 **v1.6.0 Release**（GitHub 附件 2 个 APK；Gitee 附件 2 个 APK + 自动源码归档）：https://github.com/quanshengmeng-wq/calendar-notebook-2027/releases/tag/v1.6.0 · https://gitee.com/jonasmeng/calendar-notebook-2027/releases/tag/v1.6.0
 - 邮箱/密码注册与登录（Supabase Auth）、创建家庭空间、生成 24 小时一次性邀请码、输入邀请码加入家庭空间
 - 家庭空间成员管理（所有者在成员列表可将其他成员设为所有者/移出家庭空间）、未使用邀请码列表与撤销
 - 家庭共享日历：月历网格、当日日程列表、日程新建/编辑/删除（含提醒选项）

@@ -20,7 +20,7 @@ Kotlin + Jetpack Compose 的安卓端，与桌面端共用同一个 Supabase 项
 - 发布签名：release 构建使用本地 `android/keystore.properties` 配置的发布密钥（见下文「发布签名」）；已生成签名 release APK 并通过 `apksigner verify`
 - 本地数据库（1.5.0）：日程、笔记、当日备注、周备注使用 Room（SQLite）持久化，数据库文件 `calendar_notebook.db`，四张内容表在同一事务内整体替换，避免半写入；首次启动自动从旧版 SharedPreferences JSON 迁移并清除旧内容键（令牌、主题、节假日缓存等设备/认证状态仍保存在 SharedPreferences）
 - 深色主题、中/英文界面：设置页「界面语言」可切换简体中文 / English，语言字段 `language` 与桌面端同步；应用内 150 余条静态文案与日期、同步状态、成员/邀请/回收站等动态文案已内置英文翻译（`I18n.kt`）
-- 1.6.0 语言同步（2026-12-31）：新增 `I18n.kt`（150 余条中→英词典、动态正则与 `Text` 包装组件）及 `I18nTest.kt` 5 项测试；`Store.kt` 的 `SYNCED_SETTING_KEYS` 与设置同步逻辑支持 `language`；JVM 单元测试共 14 项通过
+- 1.6.0 语言同步（2026-12-31）：新增 `I18n.kt`（150 余条中→英词典、动态正则与 `Text` 包装组件）及 `I18nTest.kt` 5 项测试；`Store.kt` 的 `SYNCED_SETTING_KEYS` 与设置同步逻辑支持 `language`；JVM 单元测试共 14 项通过。提交 `c6ab8da` 已推送 GitHub / Gitee 并发布 **v1.6.0 Release**（GitHub 附件 2 个 APK；Gitee 附件 2 个 APK + 自动源码归档）：https://github.com/quanshengmeng-wq/calendar-notebook-2027/releases/tag/v1.6.0 · https://gitee.com/jonasmeng/calendar-notebook-2027/releases/tag/v1.6.0
 
 > 说明：设置同步当前覆盖主题、每周起始日、显示节假日、显示农历、显示二十四节气开关与界面语言（`language`，1.6.0 起）。云端待办（`todos`）仍只在桌面端的「云端」按钮中提供。
 
