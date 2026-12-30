@@ -324,17 +324,24 @@ private fun CalendarTab(store: AppStore, onSync: () -> Unit) {
                             else -> null
                         }
                         Box(
-                            Modifier.weight(1f).height(68.dp).padding(2.dp)
+                            Modifier.weight(1f).height(82.dp).padding(2.dp)
                                 .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface, RoundedCornerShape(8.dp))
                                 .clickable { selected = d },
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("$dayNum", fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal, color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
+                                Text(
+                                    "$dayNum",
+                                    fontSize = 16.sp,
+                                    lineHeight = 19.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                )
                                 if (!subLabel.isNullOrBlank()) {
                                     Text(
                                         subLabel,
                                         fontSize = 9.sp,
+                                        lineHeight = 12.sp,
                                         maxLines = 1,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -343,17 +350,18 @@ private fun CalendarTab(store: AppStore, onSync: () -> Unit) {
                                     if (holiday != null) {
                                         Text(
                                             if (holiday.type == "workday") "班" else "休",
-                                            fontSize = 9.sp,
+                                            fontSize = 10.sp,
+                                            lineHeight = 13.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = if (holiday.type == "workday") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                                         )
                                     }
-                                    if (hasEvents) Text("●", fontSize = 8.sp, color = MaterialTheme.colorScheme.primary)
+                                    if (hasEvents) Text("●", fontSize = 8.sp, lineHeight = 10.sp, color = MaterialTheme.colorScheme.primary)
                                 }
                             }
                         }
                     } else {
-                        Box(Modifier.weight(1f).height(68.dp))
+                        Box(Modifier.weight(1f).height(82.dp))
                     }
                 }
             }
