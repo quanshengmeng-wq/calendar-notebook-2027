@@ -107,7 +107,7 @@ internal fun compareVersions(a: String, b: String): Int {
     return 0
 }
 
-private val SYNCED_SETTING_KEYS = listOf("theme", "weekStart", "showFestivals", "showLunar", "showJieQi")
+private val SYNCED_SETTING_KEYS = listOf("theme", "weekStart", "showFestivals", "showLunar", "showJieQi", "language")
 
 fun nowIso(): String {
     val f = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
@@ -147,6 +147,7 @@ class AppStore(context: Context) {
     var showFestivals by mutableStateOf(prefs.getBoolean("show_festivals", true)); private set
     var showLunar by mutableStateOf(prefs.getBoolean("show_lunar", true)); private set
     var showJieQi by mutableStateOf(prefs.getBoolean("show_jieqi", true)); private set
+    var language by mutableStateOf(prefs.getString("language", "zh") ?: "zh"); private set
     var holidays by mutableStateOf<Map<String, HolidayItem>>(emptyMap()); private set
     var lunarByDate by mutableStateOf<Map<String, LunarItem>>(emptyMap()); private set
     private val pendingSettings: MutableSet<String> = (prefs.getStringSet("pending_settings", emptySet()) ?: emptySet()).toMutableSet()
@@ -234,12 +235,20 @@ class AppStore(context: Context) {
         pendingSettings.add("showJieQi"); savePendingSettings()
     }
 
+    fun updateLanguage(value: String) {
+        val v = if (value == "en") "en" else "zh"
+        language = v
+        prefs.edit().putString("language", v).apply()
+        pendingSettings.add("language"); savePendingSettings()
+    }
+
     private fun localSettingValue(key: String): String = when (key) {
         "theme" -> if (darkTheme) "dark" else "light"
         "weekStart" -> weekStart.toString()
         "showFestivals" -> showFestivals.toString()
         "showLunar" -> showLunar.toString()
         "showJieQi" -> showJieQi.toString()
+        "language" -> language
         else -> ""
     }
 
@@ -264,6 +273,10 @@ class AppStore(context: Context) {
             "showJieQi" -> {
                 val v = value.equals("true", ignoreCase = true)
                 showJieQi = v; prefs.edit().putBoolean("show_jieqi", v).apply()
+            }
+            "language" -> {
+                val v = if (value == "en") "en" else "zh"
+                language = v; prefs.edit().putString("language", v).apply()
             }
         }
     }

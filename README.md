@@ -163,10 +163,11 @@ release/             打包产物（安装版 / 便携 zip / win-unpacked）
 - 1.0.3 安装包已静默安装到默认目录：安装器 exit code 0、完整性标签为 Medium；安装后的 `2027日历记事本.exe` FileVersion 为 `1.0.3`，桌面与开始菜单快捷方式均指向 `启动 2027日历记事本.exe`；即使环境里保留 `ELECTRON_RUN_AS_NODE=1`，通过启动器仍能正常打开窗口 `2027 日历记事本`。
 - 卸载验证（1.0.2 时执行）：运行 `Uninstall 2027日历记事本.exe /currentuser /S` 后可清理安装目录、桌面/开始菜单快捷方式及卸载注册表项（卸载进程会先复制自身到临时目录再后台执行，需等待数秒）；随后重新安装最终版并确认可启动。
 
-## Android 客户端（1.5.1）
+## Android 客户端（1.6.0）
 
 源码位于 `android/`，使用 Kotlin + Jetpack Compose 实现（minSdk 26 / Android 8.0+，targetSdk 35，包名 `com.personal.calendarnotebook2027`，应用名 `2027 日历记事本`）。已实现：
 
+- **1.6.0 界面语言**（2026-12-31）：设置页新增「界面语言 / 与桌面端同步」切换（简体中文 / English），语言字段 `language` 随家庭设置同步双向生效；新增 `I18n.kt`（150 余条静态中→英翻译、动态日期/同步状态正则与 `Text` 包装组件）和 `I18nTest.kt`，JVM 单元测试共 14 项全通过。产物：已签名 release APK `release\CalendarNotebook2027-Android-1.6.0.apk`（6,938,116 字节，SHA-256 `33d88c2ab37702efc1a9ca0cb486103cd86c894eac32f5ec4870fc875a370c11`，versionCode 7 / versionName 1.6.0，v2 签名通过）、debug APK `release\CalendarNotebook2027-Android-1.6.0-debug.apk`（9,379,693 字节，SHA-256 `8954d57330dbfa02bf9b8480c4573b3630d9e8c0443b062c38874fd8343fae6e`）
 - 邮箱/密码注册与登录（Supabase Auth）、创建家庭空间、生成 24 小时一次性邀请码、输入邀请码加入家庭空间
 - 家庭空间成员管理（所有者在成员列表可将其他成员设为所有者/移出家庭空间）、未使用邀请码列表与撤销
 - 家庭共享日历：月历网格、当日日程列表、日程新建/编辑/删除（含提醒选项）
@@ -176,7 +177,7 @@ release/             打包产物（安装版 / 便携 zip / win-unpacked）
 - 设置与节假日同步：深色主题、每周起始日（周一/周日）、显示节假日开关与桌面端互通；节假日数据集从家庭空间同步（新空间首次同步时上传内置的 2027 年官方节假日数据），月历中显示「休/班」标记与选中日期的节日名称及放假/调休说明
 - 本地提醒（AlarmManager + 通知，开机后自动恢复）与通知权限引导
 - 本地 Room（SQLite）数据库：日程、笔记、当日备注、周备注持久化到 `calendar_notebook.db`（四表整体事务替换；首次启动自动从旧 SharedPreferences JSON 迁移并清除旧内容键），认证/主题/节假日/农历缓存等设备与配置状态仍用 SharedPreferences
-- 深色主题、中文界面（设置与节假日同步不改变 Android 仅中文界面）
+- 深色主题、中/英文界面（设置页可切换简体中文 / English，语言与桌面端 `language` 设置双向同步；界面上 150 余个静态标签与动态日期/同步状态文案已提供英文翻译）
 
 构建方式（本机私有工具链在 `D:\AndroidToolchain`，JDK 17 + Gradle 8.11.1 + Android SDK 35 / Build-Tools 35.0.0 / Platform-Tools 37.0.4）：
 
@@ -195,9 +196,9 @@ $env:GRADLE_USER_HOME = (Resolve-Path '.\.gradle-cache').Path
 & 'D:\AndroidToolchain\gradle-8.11.1\bin\gradle.bat' --no-daemon --console=plain assembleDebug
 ```
 
-APK 产物：`android\app\build\outputs\apk\release\app-release.apk`（已复制为 `release\CalendarNotebook2027-Android-1.5.0.apk`，使用本地发布密钥签名）；debug 版为 `release\CalendarNotebook2027-Android-1.5.0-debug.apk`。发布密钥与口令保存在本地 `android\keystore\` 与 `android\keystore.properties`（已 gitignore）。`app/build.gradle.kts` 从根目录 `.env.local` 读取公开的 Supabase URL 与 publishable key 写入 `BuildConfig`。本机无安卓模拟器/真机连接，未进行真机安装与交互测试。首次编译时 SDK Manager 下载 Platform 35 卡住，已从腾讯镜像手动安装 `platform-35_r02.zip` 与 `platform-tools_r37.0.4-win.zip` 到 `D:\AndroidToolchain\sdk`，随后 `assembleDebug` 成功（BUILD SUCCESSFUL）。
+APK 产物：`android\app\build\outputs\apk\release\app-release.apk`（已复制为 `release\CalendarNotebook2027-Android-1.6.0.apk`，使用本地发布密钥签名）；debug 版为 `release\CalendarNotebook2027-Android-1.6.0-debug.apk`。发布密钥与口令保存在本地 `android\keystore\` 与 `android\keystore.properties`（已 gitignore）。`app/build.gradle.kts` 从根目录 `.env.local` 读取公开的 Supabase URL 与 publishable key 写入 `BuildConfig`。本机无安卓模拟器/真机连接，未进行真机安装与交互测试。首次编译时 SDK Manager 下载 Platform 35 卡住，已从腾讯镜像手动安装 `platform-35_r02.zip` 与 `platform-tools_r37.0.4-win.zip` 到 `D:\AndroidToolchain\sdk`，随后 `assembleDebug` 成功（BUILD SUCCESSFUL）。
 
-> 当前 Android 端为 1.5.0：内容数据已迁移到 Room（SQLite），首次启动会把旧版 SharedPreferences JSON 中的日程/笔记/备注迁移进 `calendar_notebook.db`；令牌、主题、节假日与农历缓存等仍保存在 SharedPreferences。设置同步当前覆盖主题、每周起始日、显示节假日、显示农历与显示二十四节气开关（界面语言同步未在安卓端实现）；农历与节气为内置 2027 年离线数据，月历日期格与选中日期详情已支持显示。已加入「检查更新」（查询 GitHub / Gitee 最新 Release）、本地 release 签名配置、精确闹钟权限声明与设置页「电池优化与后台运行」入口；尚未在真机/模拟器安装验证，Room 迁移与同步流程未经真机运行验证。
+> 当前 Android 端为 1.6.0：内容数据已迁移到 Room（SQLite），首次启动会把旧版 SharedPreferences JSON 中的日程/笔记/备注迁移进 `calendar_notebook.db`；令牌、主题、节假日与农历缓存等仍保存在 SharedPreferences。设置同步当前覆盖主题、每周起始日、显示节假日、显示农历、显示二十四节气开关与界面语言（`language`，1.6.0 新增）；农历与节气为内置 2027 年离线数据，月历日期格与选中日期详情已支持显示。已加入「检查更新」（查询 GitHub / Gitee 最新 Release）、本地 release 签名配置、精确闹钟权限声明与设置页「电池优化与后台运行」入口；尚未在真机/模拟器安装验证，Room 迁移与同步流程未经真机运行验证。
 
 ## 已知说明
 

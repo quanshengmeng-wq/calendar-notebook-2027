@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun App(store: AppStore) {
+    SideEffect { I18n.language = store.language }
     MaterialTheme(colorScheme = if (store.darkTheme) DarkColors else LightColors) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             when {
@@ -645,6 +646,13 @@ private fun SettingsTab(store: AppStore, scope: kotlinx.coroutines.CoroutineScop
         Spacer(Modifier.height(8.dp))
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(14.dp)) {
+                Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text("界面语言", fontWeight = FontWeight.Bold); Text("与桌面端同步", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    if (store.language == "zh") Button(onClick = { store.updateLanguage("zh") }) { Text("简体中文") } else OutlinedButton(onClick = { store.updateLanguage("zh") }) { Text("简体中文") }
+                    Spacer(Modifier.width(6.dp))
+                    if (store.language == "en") Button(onClick = { store.updateLanguage("en") }) { Text("English") } else OutlinedButton(onClick = { store.updateLanguage("en") }) { Text("English") }
+                }
+                HorizontalDivider()
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) { Text("深色主题", fontWeight = FontWeight.Bold); Text("莫兰迪灰绿配色", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     Switch(store.darkTheme, { store.toggleTheme() })
@@ -734,7 +742,7 @@ private fun SettingsTab(store: AppStore, scope: kotlinx.coroutines.CoroutineScop
         Spacer(Modifier.height(12.dp))
         OutlinedButton(onClick = { store.signOut() }, Modifier.fillMaxWidth()) { Text("退出登录") }
         Spacer(Modifier.height(14.dp))
-        Text("2027 日历记事本 Android 1.5.1 · 本地 Room 数据库 + Supabase 家庭空间同步", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("2027 日历记事本 Android 1.6.0 · 本地 Room 数据库 + Supabase 家庭空间同步", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (showRecycle) {
         val entries = store.recycleEntries()

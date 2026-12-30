@@ -1,4 +1,4 @@
-# 2027 日历记事本 · Android 客户端（1.5.1）
+# 2027 日历记事本 · Android 客户端（1.6.0）
 
 Kotlin + Jetpack Compose 的安卓端，与桌面端共用同一个 Supabase 项目和家庭空间数据。
 
@@ -19,9 +19,10 @@ Kotlin + Jetpack Compose 的安卓端，与桌面端共用同一个 Supabase 项
 - 检查更新：设置页一键查询 GitHub / Gitee 仓库的最新 Release（仓库发布 Release 且 tag 为 `vX.Y.Z` 时生效）；发现新版本时显示版本号与「前往下载」按钮，跳转浏览器打开 Release 页面。**注意：本仓库当前为私有仓库，应用内未携带 GitHub/Gitee 访问令牌，匿名调用 Release API 会返回 404；因此在仓库改为公开之前，「检查更新」会提示检查失败/暂无 Release。** 2026-12-31 已发布 `v1.5.0` Release（GitHub 与 Gitee 均含 Android release/debug APK；GitHub 另含桌面端 1.1.0 安装包与便携版）
 - 发布签名：release 构建使用本地 `android/keystore.properties` 配置的发布密钥（见下文「发布签名」）；已生成签名 release APK 并通过 `apksigner verify`
 - 本地数据库（1.5.0）：日程、笔记、当日备注、周备注使用 Room（SQLite）持久化，数据库文件 `calendar_notebook.db`，四张内容表在同一事务内整体替换，避免半写入；首次启动自动从旧版 SharedPreferences JSON 迁移并清除旧内容键（令牌、主题、节假日缓存等设备/认证状态仍保存在 SharedPreferences）
-- 深色主题、中文界面
+- 深色主题、中/英文界面：设置页「界面语言」可切换简体中文 / English，语言字段 `language` 与桌面端同步；应用内 150 余条静态文案与日期、同步状态、成员/邀请/回收站等动态文案已内置英文翻译（`I18n.kt`）
+- 1.6.0 语言同步（2026-12-31）：新增 `I18n.kt`（150 余条中→英词典、动态正则与 `Text` 包装组件）及 `I18nTest.kt` 5 项测试；`Store.kt` 的 `SYNCED_SETTING_KEYS` 与设置同步逻辑支持 `language`；JVM 单元测试共 14 项通过
 
-> 说明：设置同步当前覆盖主题、每周起始日、显示节假日、显示农历与显示二十四节气开关（界面语言同步未在安卓端实现）。云端待办（`todos`）仍只在桌面端的「云端」按钮中提供。
+> 说明：设置同步当前覆盖主题、每周起始日、显示节假日、显示农历、显示二十四节气开关与界面语言（`language`，1.6.0 起）。云端待办（`todos`）仍只在桌面端的「云端」按钮中提供。
 
 ## 构建环境
 
@@ -50,14 +51,14 @@ $env:GRADLE_USER_HOME = (Resolve-Path '.\.gradle-cache').Path
 & 'D:\AndroidToolchain\gradle-8.11.1\bin\gradle.bat' --no-daemon --console=plain assembleDebug
 ```
 
-产物：`android\app\build\outputs\apk\debug\app-debug.apk`（已复制到 `release\CalendarNotebook2027-Android-1.5.0-debug.apk`，9,590,760 字节，SHA-256 `d61e542b0bfc36b9f109168f07bd37f9c79596b5f1d592d7c63f5f0bc1bbb115`）。构建命令 `assembleDebug` 在 1.5.0 上编译成功（BUILD SUCCESSFUL）。本机当前没有连接的安卓设备或模拟器，尚未做 APK 安装后的界面与云同步实测。
+产物：`android\app\build\outputs\apk\debug\app-debug.apk`（已复制到 `release\CalendarNotebook2027-Android-1.6.0-debug.apk`，9,379,693 字节，SHA-256 `8954d57330dbfa02bf9b8480c4573b3630d9e8c0443b062c38874fd8343fae6e`）。构建命令 `assembleDebug` 在 1.6.0 上编译成功（BUILD SUCCESSFUL）。本机当前没有连接的安卓设备或模拟器，尚未做 APK 安装后的界面与云同步实测。
 
 ### 发布签名与 release APK
 
 - 发布密钥：`android\keystore\calendar-notebook-release.jks`（别名 `calendar2027`，RSA 2048，有效期 10000 天）；签名口令保存在 `android\keystore.properties`。两者均已加入 `.gitignore`，不要提交到仓库或发给他人；密钥丢失后新版本将无法覆盖安装旧版本。
-- 构建签名 release：`powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-android.ps1 assembleRelease`，产物 `android\app\build\outputs\apk\release\app-release.apk`，已复制到 `release\CalendarNotebook2027-Android-1.5.0.apk`（6,921,732 字节，SHA-256 `32d5b1c1c7023a650bcb394463da513b14cc55717e3b1f83ccbb87d4d1a1618d`）。
+- 构建签名 release：`powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-android.ps1 assembleRelease`，产物 `android\app\build\outputs\apk\release\app-release.apk`，已复制到 `release\CalendarNotebook2027-Android-1.6.0.apk`（6,938,116 字节，SHA-256 `33d88c2ab37702efc1a9ca0cb486103cd86c894eac32f5ec4870fc875a370c11`）。
 - 签名校验：`apksigner verify --verbose --print-certs` → `Verifies`、`Verified using v2 scheme (APK Signature Scheme v2): true`，签名证书 SHA-256 `9ca6d72017bf85072a5b07140a09261015c13c992cc6879fc0c0827722e74e3c`（`CN=Calendar Notebook 2027`）。未启用 v1/v3 签名（minSdk 26 设备支持 v2）。
-- JVM 单元测试：`powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-android.ps1 testDebugUnitTest` → BUILD SUCCESSFUL，共 6 项全部通过：`VersionCompareTest` 3 项（更新检查版本号比较：数字比较、v 前缀、短版本）与 `LegacyLocalParserTest` 3 项（旧 SharedPreferences JSON 迁移解析：日程字段/空提醒/删除墓碑/dirty 状态、笔记/日备注/周备注、空值与非法 JSON 容错）。
+- JVM 单元测试：`powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-android.ps1 testDebugUnitTest` → BUILD SUCCESSFUL，共 14 项全部通过：`VersionCompareTest` 3 项、`LegacyLocalParserTest` 3 项、`SyncRulesTest` 3 项（同步 upsert 冲突列/冲突副本标题）、`I18nTest` 5 项（中文透传、静态/动态英文翻译、提醒与删除后缀、未知文本回退）。
 
 ## 安装到安卓设备
 
@@ -71,4 +72,4 @@ $env:GRADLE_USER_HOME = (Resolve-Path '.\.gradle-cache').Path
 - 应用名称：`2027 日历记事本`
 - 包名：`com.personal.calendarnotebook2027`
 - minSdk：26（Android 8.0），targetSdk / compileSdk：35
-- versionName：1.5.0（versionCode 5）
+- versionName：1.6.0（versionCode 7）
