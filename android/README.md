@@ -15,7 +15,7 @@ Kotlin + Jetpack Compose 的安卓端，与桌面端共用同一个 Supabase 项
 - 农历与节气：内置 2027 年全年农历与二十四节气离线数据（由桌面端同款 lunar-javascript 生成到 `assets/lunar-2027.json`）；月历日期格下方显示农历日期，节气日优先显示节气名；选中日期详情显示农历日期、节气与节日
 - 本地定时提醒（AlarmManager + 通知），开机后自动恢复提醒计划；Android 12 及以下声明精确闹钟权限，Android 13+ 使用 `USE_EXACT_ALARM` 与通知权限；设置页提供通知授权与「电池优化与后台运行」入口，降低系统拦截提醒/后台同步的概率
 - 后台周期同步（WorkManager，约 15 分钟一次）与前台启动同步
-- 检查更新：设置页一键查询 GitHub / Gitee 仓库的最新 Release（仓库发布 Release 且 tag 为 `vX.Y.Z` 时生效）；发现新版本时显示版本号与「前往下载」按钮，跳转浏览器打开 Release 页面
+- 检查更新：设置页一键查询 GitHub / Gitee 仓库的最新 Release（仓库发布 Release 且 tag 为 `vX.Y.Z` 时生效）；发现新版本时显示版本号与「前往下载」按钮，跳转浏览器打开 Release 页面。**注意：本仓库当前为私有仓库，应用内未携带 GitHub/Gitee 访问令牌，匿名调用 Release API 会返回 404；因此在仓库改为公开之前，「检查更新」会提示检查失败/暂无 Release。** 2026-12-31 已发布 `v1.5.0` Release（GitHub 与 Gitee 均含 Android release/debug APK；GitHub 另含桌面端 1.1.0 安装包与便携版）
 - 发布签名：release 构建使用本地 `android/keystore.properties` 配置的发布密钥（见下文「发布签名」）；已生成签名 release APK 并通过 `apksigner verify`
 - 本地数据库（1.5.0）：日程、笔记、当日备注、周备注使用 Room（SQLite）持久化，数据库文件 `calendar_notebook.db`，四张内容表在同一事务内整体替换，避免半写入；首次启动自动从旧版 SharedPreferences JSON 迁移并清除旧内容键（令牌、主题、节假日缓存等设备/认证状态仍保存在 SharedPreferences）
 - 深色主题、中文界面
