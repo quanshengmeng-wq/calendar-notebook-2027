@@ -16,7 +16,7 @@ Kotlin + Jetpack Compose 的安卓端，与桌面端共用同一个 Supabase 项
 - 本地定时提醒（AlarmManager + 通知），开机后自动恢复提醒计划；Android 12 及以下声明精确闹钟权限，Android 13+ 使用 `USE_EXACT_ALARM` 与通知权限；设置页提供通知授权与「电池优化与后台运行」入口，降低系统拦截提醒/后台同步的概率
 - 后台周期同步（WorkManager，约 15 分钟一次）与前台启动同步
 - 1.5.1 同步修复（2026-12-31）：`day_notes` / `week_notes` upsert 改用自然键冲突列（`workspace_id,date`、`workspace_id,week_key`），请求体不再携带本地随机 `id`，避免覆盖服务端主键/触发唯一约束冲突；日/周备注冲突副本改为另存独立笔记页面。新增 `SyncRules.kt` 与 `SyncRulesTest.kt`，JVM 单元测试 9 项全部通过；release APK 为 `release\CalendarNotebook2027-Android-1.5.1.apk`（versionCode 6 / versionName 1.5.1，v2 签名通过）。
-- 检查更新：设置页一键查询 GitHub / Gitee 仓库的最新 Release（仓库发布 Release 且 tag 为 `vX.Y.Z` 时生效）；发现新版本时显示版本号与「前往下载」按钮，跳转浏览器打开 Release 页面。**注意：本仓库当前为私有仓库，应用内未携带 GitHub/Gitee 访问令牌，匿名调用 Release API 会返回 404；因此在仓库改为公开之前，「检查更新」会提示检查失败/暂无 Release。** 2026-12-31 已发布 `v1.5.0` Release（GitHub 与 Gitee 均含 Android release/debug APK；GitHub 另含桌面端 1.1.0 安装包与便携版）
+- 检查更新：设置页一键查询 GitHub / Gitee 仓库的最新 Release（仓库发布 Release 且 tag 为 `vX.Y.Z` 时生效）；发现新版本时显示版本号与「前往下载」按钮，跳转浏览器打开 Release 页面。**注意：GitHub 仓库已于 2026-12-31 设为公开，应用内匿名检查 GitHub Release 可正常工作；Gitee 仓库仍为私有（平台因账号安全评级要求 2FA 或绑定可信第三方账号后才允许公开），Gitee 更新源需待该账号完成安全设置并公开仓库后生效。** 2026-12-31 已发布 `v1.5.0` Release（GitHub 与 Gitee 均含 Android release/debug APK；GitHub 另含桌面端 1.1.0 安装包与便携版）
 - 发布签名：release 构建使用本地 `android/keystore.properties` 配置的发布密钥（见下文「发布签名」）；已生成签名 release APK 并通过 `apksigner verify`
 - 本地数据库（1.5.0）：日程、笔记、当日备注、周备注使用 Room（SQLite）持久化，数据库文件 `calendar_notebook.db`，四张内容表在同一事务内整体替换，避免半写入；首次启动自动从旧版 SharedPreferences JSON 迁移并清除旧内容键（令牌、主题、节假日缓存等设备/认证状态仍保存在 SharedPreferences）
 - 深色主题、中/英文界面：设置页「界面语言」可切换简体中文 / English，语言字段 `language` 与桌面端同步；应用内 150 余条静态文案与日期、同步状态、成员/邀请/回收站等动态文案已内置英文翻译（`I18n.kt`）
