@@ -704,9 +704,10 @@ class AppStore(context: Context) {
     }
 
     private fun remotePage(o: JSONObject) = PageItem(o.str("id"), o.str("title"), o.str("content"), o.str("updated_at"), o.nullableStr("deleted_at"), false)
-    private fun dayToJson(d: DayNoteItem) = JSONObject().apply { put("id", d.id); put("workspace_id", workspaceId); put("date", d.date); put("content", d.content); put("updated_at", d.updatedAt); put("device_id", deviceId); put("deleted_at", d.deletedAt ?: JSONObject.NULL) }
+    // day_notes / week_notes 以 (workspace_id, 自然键) 唯一；不能带上本地随机 id 或覆盖服务端 id，否则合并写入会破坏已有行主键或冲突失败
+    private fun dayToJson(d: DayNoteItem) = JSONObject().apply { put("workspace_id", workspaceId); put("date", d.date); put("content", d.content); put("updated_at", d.updatedAt); put("device_id", deviceId); put("deleted_at", d.deletedAt ?: JSONObject.NULL) }
     private fun remoteDay(o: JSONObject) = DayNoteItem(o.str("id"), o.str("date"), o.str("content"), o.str("updated_at"), o.nullableStr("deleted_at"), false)
-    private fun weekToJson(w: WeekNoteItem) = JSONObject().apply { put("id", w.id); put("workspace_id", workspaceId); put("week_key", w.weekKey); put("content", w.content); put("updated_at", w.updatedAt); put("device_id", deviceId); put("deleted_at", w.deletedAt ?: JSONObject.NULL) }
+    private fun weekToJson(w: WeekNoteItem) = JSONObject().apply { put("workspace_id", workspaceId); put("week_key", w.weekKey); put("content", w.content); put("updated_at", w.updatedAt); put("device_id", deviceId); put("deleted_at", w.deletedAt ?: JSONObject.NULL) }
     private fun remoteWeek(o: JSONObject) = WeekNoteItem(o.str("id"), o.str("week_key"), o.str("content"), o.str("updated_at"), o.nullableStr("deleted_at"), false)
 
     private val deviceId: String by lazy {
@@ -777,7 +778,12 @@ class AppStore(context: Context) {
                 remote == null -> { mergedDays.add(local); if (local.dirty) pushDays.add(local) }
                 !local.dirty -> mergedDays.add(remote)
                 local.updatedAt >= remote.updatedAt -> { mergedDays.add(local.copy(id = remote.id)); pushDays.add(local.copy(id = remote.id)) }
-                else -> { mergedDays.add(remote); val c = local.copy(id = UUID.randomUUID().toString(), content = local.content + "\n\n（冲突副本）", date = local.date + "-conflict-" + UUID.randomUUID().toString().take(6), updatedAt = nowIso(), dirty = true); mergedDays.add(c); pushDays.add(c) }
+                else -> {
+                    mergedDays.add(remote)
+                    // 日备注按自然键唯一，不能为冲突副本伪造非法 date；与桌面端一致转存为独立笔记页面
+                    val c = PageItem(title = SyncRules.conflictPageTitle("日备注", local.date), content = local.content, updatedAt = nowIso(), dirty = true)
+                    mergedPages.add(c); pushPages.add(c)
+                }
             }
         }
         remoteDays.values.forEach { if (it.deletedAt == null) mergedDays.add(it) }
@@ -793,7 +799,11 @@ class AppStore(context: Context) {
                 remote == null -> { mergedWeeks.add(local); if (local.dirty) pushWeeks.add(local) }
                 !local.dirty -> mergedWeeks.add(remote)
                 local.updatedAt >= remote.updatedAt -> { mergedWeeks.add(local.copy(id = remote.id)); pushWeeks.add(local.copy(id = remote.id)) }
-                else -> { mergedWeeks.add(remote); val c = local.copy(id = UUID.randomUUID().toString(), content = local.content + "\n\n（冲突副本）", weekKey = local.weekKey + "-conflict-" + UUID.randomUUID().toString().take(6), updatedAt = nowIso(), dirty = true); mergedWeeks.add(c); pushWeeks.add(c) }
+                else -> {
+                    mergedWeeks.add(remote)
+                    val c = PageItem(title = SyncRules.conflictPageTitle("周备注", local.weekKey), content = local.content, updatedAt = nowIso(), dirty = true)
+                    mergedPages.add(c); pushPages.add(c)
+                }
             }
         }
         remoteWeeks.values.forEach { if (it.deletedAt == null) mergedWeeks.add(it) }
@@ -801,7 +811,8 @@ class AppStore(context: Context) {
         var newEvents = mergedEvents
         // helper for batch upsert with raw array body
         suspend fun batchUpsert(table: String, arr: JSONArray): Pair<Int, String> = withContext(Dispatchers.IO) {
-            val conn = URL(BuildConfig.SUPABASE_URL.trimEnd('/') + "/rest/v1/$table?on_conflict=id").openConnection() as HttpURLConnection
+            val conflict = SyncRules.onConflictColumn(table)
+            val conn = URL(BuildConfig.SUPABASE_URL.trimEnd('/') + "/rest/v1/$table?on_conflict=$conflict").openConnection() as HttpURLConnection
             conn.requestMethod = "POST"; conn.connectTimeout = 15000; conn.readTimeout = 30000
             conn.setRequestProperty("apikey", BuildConfig.SUPABASE_KEY)
             conn.setRequestProperty("Authorization", "Bearer $accessToken")

@@ -734,7 +734,7 @@ private fun SettingsTab(store: AppStore, scope: kotlinx.coroutines.CoroutineScop
         Spacer(Modifier.height(12.dp))
         OutlinedButton(onClick = { store.signOut() }, Modifier.fillMaxWidth()) { Text("退出登录") }
         Spacer(Modifier.height(14.dp))
-        Text("2027 日历记事本 Android 1.5.0 · 本地 Room 数据库 + Supabase 家庭空间同步", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("2027 日历记事本 Android 1.5.1 · 本地 Room 数据库 + Supabase 家庭空间同步", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (showRecycle) {
         val entries = store.recycleEntries()
