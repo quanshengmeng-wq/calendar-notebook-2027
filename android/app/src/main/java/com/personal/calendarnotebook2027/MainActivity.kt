@@ -67,7 +67,10 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun App(store: AppStore) {
-    SideEffect { I18n.language = store.language }
+    // 必须在组合作用域内读取 store.language，才能让 App 订阅语言状态变化；
+    // 若只在 SideEffect lambda 内读取，切换语言时 App 不会重组，I18n.language 永远不会更新。
+    val language = store.language
+    SideEffect { I18n.language = language }
     MaterialTheme(colorScheme = if (store.darkTheme) DarkColors else LightColors) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             when {
@@ -781,7 +784,7 @@ private fun SettingsTab(store: AppStore, scope: kotlinx.coroutines.CoroutineScop
         Spacer(Modifier.height(12.dp))
         OutlinedButton(onClick = { store.signOut() }, Modifier.fillMaxWidth()) { Text("退出登录") }
         Spacer(Modifier.height(14.dp))
-        Text("2027 日历记事本 Android 1.6.0 · 本地 Room 数据库 + Supabase 家庭空间同步", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("2027 日历记事本 Android ${BuildConfig.VERSION_NAME} · 本地 Room 数据库 + Supabase 家庭空间同步", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (showRecycle) {
         val entries = store.recycleEntries()
