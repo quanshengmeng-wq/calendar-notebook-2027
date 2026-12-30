@@ -14,7 +14,7 @@ const NAV: { view: ViewName; labelKey: string; icon: IconName }[] = [
 ];
 
 export function Header() {
-  const { t, settings, view, setView, selectDate, toast, currentMonth, activePageId, openPrint, data } = useApp();
+  const { t, settings, view, setView, selectDate, toast, currentMonth, activePageId, openPrint, data, cloudOpen, openCloud, closeCloud } = useApp();
   const today = toYmd(new Date());
   const zh = settings.language === 'zh';
   const [zoom, setZoom] = useState(1);
@@ -75,6 +75,18 @@ export function Header() {
       </nav>
 
       <div className="top-actions">
+        <button
+          type="button"
+          className={`btn btn-ghost cloud-trigger ${cloudOpen ? 'active' : ''}`}
+          onClick={() => (cloudOpen ? closeCloud() : openCloud())}
+          title={zh ? '云端待办与账户' : 'Cloud to-dos and account'}
+          aria-label={zh ? '云端待办与账户' : 'Cloud to-dos and account'}
+          aria-haspopup="dialog"
+          aria-expanded={cloudOpen}
+        >
+          <Icon name="cloud" size={16} />
+          <span>{zh ? '云端' : 'Cloud'}</span>
+        </button>
         <div className="zoom-controls" role="group" aria-label={zh ? '界面缩放' : 'Interface zoom'}>
           <button className="zoom-btn" onClick={() => runZoom(() => window.api.zoomOut())} disabled={zoom <= 0.751} title={zh ? '缩小 (Ctrl+-)' : 'Zoom out (Ctrl+-)'} aria-label={zh ? '缩小' : 'Zoom out'}>−</button>
           <button className="zoom-value" onClick={() => runZoom(() => window.api.zoomReset())} title={zh ? '恢复 100% (Ctrl+0)' : 'Reset to 100% (Ctrl+0)'} aria-label={zh ? '重置缩放' : 'Reset zoom'}>{Math.round(zoom * 100)}%</button>

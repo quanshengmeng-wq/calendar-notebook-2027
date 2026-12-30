@@ -10,16 +10,33 @@ build/launcher/*.exe
 # Test artifacts
 e2e-data*/
 e2e-shots*/
+e2e-cloud-data*/
+e2e-cloud-shots*/
 *.log
 npm-debug.log*
 
-# Local environment
+# Local environment / CLI credentials
 .env
 .env.local
 .env.*.local
+.supabase/
+
+# Android build outputs / local toolchain (source under android/ stays tracked)
+android/.gradle/
+android/.gradle-cache/
+android/local.properties
+android/.idea/
+android/**/build/
+android/**/*.iml
+*.apk
+*.aab
 
 # OS / editor
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
+
+# Android release signing (never commit)
+android/keystore/
+android/keystore.properties

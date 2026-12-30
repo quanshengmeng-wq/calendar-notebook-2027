@@ -3870,3 +3870,332 @@ p {
     right: 10px;
   }
 }
+
+/* ---------- cloud to-dos / Supabase account ---------- */
+.cloud-trigger.active {
+  background: var(--accent-soft);
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.cloud-modal {
+  width: min(600px, 94vw);
+}
+
+.cloud-body {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.cloud-intro {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.cloud-tabs {
+  align-self: flex-start;
+}
+
+.cloud-tabs .seg-btn {
+  padding: 7px 20px;
+  font-size: 12.5px;
+}
+
+.cloud-auth-form {
+  gap: 12px;
+}
+
+.cloud-field-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-strong);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.link-btn:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.cloud-submit {
+  width: 100%;
+  height: 42px;
+  margin-top: 2px;
+  font-size: 14px;
+}
+
+.cloud-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: var(--accent-soft);
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.cloud-notice svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.cloud-notice-warn {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.cloud-account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 11px 13px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-soft);
+}
+
+.cloud-account-id {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cloud-avatar {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.cloud-email {
+  max-width: 290px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cloud-add-form {
+  display: flex;
+  gap: 8px;
+}
+
+.cloud-add-form .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.cloud-add-form .btn {
+  flex: 0 0 auto;
+  height: 42px;
+}
+
+.cloud-error {
+  margin: 0;
+}
+
+.cloud-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.cloud-todo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 2px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.cloud-todo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--paper);
+}
+
+.cloud-todo.done .cloud-todo-title {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.cloud-todo-check {
+  flex: 0 0 auto;
+  width: 21px;
+  height: 21px;
+  padding: 0;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--accent-ink);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.cloud-todo-check:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.cloud-todo-check.checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.cloud-todo-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.cloud-todo-delete {
+  flex: 0 0 auto;
+}
+
+.cloud-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 24px 12px 20px;
+  border: 1px dashed var(--border);
+  border-radius: 14px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.cloud-empty-icon {
+  width: 48px;
+  height: 48px;
+  margin-bottom: 3px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-soft);
+  color: var(--accent-strong);
+}
+
+.cloud-empty h3 {
+  font-family: var(--font-serif);
+  font-size: 16px;
+  color: var(--ink);
+}
+
+.cloud-empty p {
+  font-size: 12.5px;
+}
+
+.cloud-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 4px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.cloud-spinner {
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  border: 2px solid var(--border-strong);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: cloud-spin 0.8s linear infinite;
+}
+
+@keyframes cloud-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media screen and (max-width: 520px) {
+  .cloud-modal {
+    width: 96vw;
+  }
+  .cloud-add-form {
+    flex-direction: column;
+  }
+  .cloud-add-form .btn {
+    width: 100%;
+  }
+  .cloud-email {
+    max-width: 190px;
+  }
+}
+
+/* ============================================================
+   Family workspace, sync status and recycle bin (v1.1.0)
+   ============================================================ */
+.family-card .settings-card-head { align-items: flex-start; }
+.family-card .about-version { margin-top: 3px; }
+.family-setup, .family-onboarding { display: flex; flex-direction: column; gap: 12px; }
+.family-form-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.family-form-row .input { flex: 1; min-width: 220px; }
+.family-status-bar {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface-soft);
+}
+.family-name { font-size: 17px; }
+.family-sync-state { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 200px; color: var(--ink-soft); font-size: 13px; }
+.family-actions { display: flex; gap: 8px; }
+.sync-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); flex: none; }
+.sync-dot.busy { background: var(--clay); animation: sync-pulse 1s ease-in-out infinite; }
+.sync-dot.error { background: var(--warn); }
+@keyframes sync-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.family-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.family-pane { border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; background: var(--surface); min-width: 0; }
+.family-pane h3 { margin: 0 0 10px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.family-count { font-size: 12px; padding: 1px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent-strong); font-weight: 600; }
+.family-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.family-member-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 10px; border-radius: 10px; background: var(--surface-soft); flex-wrap: wrap; }
+.family-member-row > div:first-child { min-width: 0; }
+.family-me { color: var(--muted); font-weight: 400; font-size: 12px; }
+.family-member-meta { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.family-row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.family-invite-new { margin-top: 12px; padding: 12px; border: 1px dashed var(--border-strong); border-radius: 10px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.family-invite-code { font-family: ui-monospace, Consolas, monospace; font-size: 22px; font-weight: 700; letter-spacing: 2px; color: var(--accent-strong); word-break: break-all; }
+.family-invite-code.small { font-size: 14px; letter-spacing: 1px; }
+.family-invite-list { margin-top: 10px; }
+.recycle-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; min-width: 0; flex: 1; }
+.recycle-kind { font-size: 11px; padding: 1px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent-strong); }
+.recycle-preview { color: var(--muted); font-size: 12px; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recycle-list { margin-top: 2px; }
+.family-card .cloud-notice { margin-top: 0; }

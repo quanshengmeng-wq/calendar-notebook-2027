@@ -1,6 +1,6 @@
 {
   "name": "calendar-notebook-2027",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "2027 Calendar Notebook — 2027 日历记事本",
   "private": true,
   "main": "dist-electron/electron/main.js",
@@ -82,13 +82,16 @@
     "icon": "node scripts/make-icon.mjs",
     "validate:holidays": "node scripts/validate-holidays.mjs",
     "generate:holidays": "node scripts/generate-holidays.mjs",
+    "generate:lunar-android": "node scripts/generate-android-lunar.mjs",
     "test": "node --test tests/*.test.mjs",
     "e2e": "node scripts/e2e-smoke.mjs",
     "stamp:integrity": "node scripts/stamp-integrity.mjs",
     "dist": "npm run generate:holidays && npm run icon && npm run build && npm run build:launcher && electron-builder --win nsis zip && npm run stamp:integrity",
-    "dist:dir": "npm run icon && npm run build && npm run build:launcher && electron-builder --win --dir && npm run stamp:integrity"
+    "dist:dir": "npm run icon && npm run build && npm run build:launcher && electron-builder --win --dir && npm run stamp:integrity",
+    "e2e:cloud": "node scripts/e2e-cloud.mjs"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
     "dompurify": "^3.2.6",
     "lunar-javascript": "^1.8.2",
     "marked": "^16.4.1",
@@ -110,6 +113,7 @@
     "electron-builder": "^26.18.0",
     "png-to-ico": "^3.0.1",
     "sharp": "^0.34.4",
+    "supabase": "^3.8.0",
     "typescript": "^5.9.2",
     "vite": "^8.4.6",
     "wait-on": "^9.0.1"

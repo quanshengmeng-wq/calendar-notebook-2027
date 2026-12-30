@@ -3,6 +3,7 @@ import { useApp } from '../state/AppContext';
 import type { ThemeMode } from '../shared/types';
 import { formatBytes, formatTimestamp } from '../lib/date';
 import { Icon } from './Icons';
+import { FamilyPanel } from './FamilyPanel';
 
 function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
   return (
@@ -264,6 +265,8 @@ export function SettingsView() {
           </p>
         </section>
 
+        <FamilyPanel />
+
         <section className="settings-card settings-wide">
           <div className="settings-card-head">
             <div className="settings-icon"><Icon name="folder" size={18} /></div>
@@ -331,7 +334,7 @@ export function SettingsView() {
             <div className="settings-icon brand-icon"><span>27</span></div>
             <div>
               <h2>{t('app.title')}</h2>
-              <div className="about-version">v1.0.2 · Electron + React + SQLite</div>
+              <div className="about-version">v1.1.0 · Electron + React + SQLite + Supabase</div>
             </div>
           </div>
           <p className="about-text">{t('settings.aboutText')}</p>

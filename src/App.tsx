@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { AppProvider, useApp } from './state/AppContext';
+import { FamilySyncProvider } from './state/FamilySyncContext';
 import type { ThemeMode } from './shared/types';
 import { Header } from './components/Header';
 import { Sidebar } from './components/Sidebar';
@@ -11,6 +12,7 @@ import { SearchView } from './components/SearchView';
 import { SettingsView } from './components/SettingsView';
 import { DayDetail } from './components/DayDetail';
 import { EventModal } from './components/EventModal';
+import { CloudModal } from './components/CloudModal';
 import { PrintView } from './components/PrintView';
 import { ConfirmDialog, ToastHost } from './components/Dialogs';
 
@@ -78,6 +80,7 @@ function AppShell() {
         </div>
       </div>
       <EventModal />
+      <CloudModal />
       {printOpen && <PrintView />}
       <ConfirmDialog />
       <ToastHost />
@@ -88,7 +91,9 @@ function AppShell() {
 export default function App() {
   return (
     <AppProvider>
-      <AppShell />
+      <FamilySyncProvider>
+        <AppShell />
+      </FamilySyncProvider>
     </AppProvider>
   );
 }

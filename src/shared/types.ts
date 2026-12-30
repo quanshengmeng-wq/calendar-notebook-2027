@@ -24,6 +24,7 @@ export interface CalendarEvent {
   endTime: string | null;
   notes: string;
   color: EventColor;
+  reminderOffsetMinutes: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -37,6 +38,36 @@ export interface EventInput {
   endTime: string | null;
   notes: string;
   color: EventColor;
+  reminderOffsetMinutes?: number | null;
+}
+
+export type RecycleKind = 'event' | 'page' | 'dayNote' | 'weekNote';
+
+export interface RecycleItem {
+  kind: RecycleKind;
+  key: string;
+  title: string;
+  preview: string;
+  deletedAt: string;
+}
+
+export interface SyncConfigureInput {
+  url: string;
+  anonKey: string;
+  accessToken: string;
+  userId: string;
+  workspaceId: string;
+}
+
+export interface SyncStatus {
+  configured: boolean;
+  syncing: boolean;
+  lastSyncedAt: string;
+  pending: number;
+  error: string;
+  conflicts: number;
+  /** Increases whenever a sync pull/push changed local data so the renderer can reload. */
+  revision: number;
 }
 
 export interface DayNote {
@@ -100,6 +131,7 @@ export interface BootstrapData {
   weekNotes: WeekNote[];
   pages: NotebookPage[];
   snapshots: SnapshotInfo[];
+  recycle: RecycleItem[];
   dataDir: string;
 }
 
@@ -159,4 +191,12 @@ export interface WindowApi {
   zoomOut(): Promise<number>;
   zoomReset(): Promise<number>;
   onZoomChanged(callback: (zoom: number) => void): () => void;
+  getRecycle(): Promise<RecycleItem[]>;
+  restoreRecycle(kind: RecycleKind, key: string): Promise<BootstrapData>;
+  purgeRecycle(kind: RecycleKind, key: string): Promise<BootstrapData>;
+  syncConfigure(input: SyncConfigureInput | null): Promise<SyncStatus>;
+  syncRun(): Promise<SyncStatus>;
+  syncStatus(): Promise<SyncStatus>;
+  onSyncStatus(callback: (status: SyncStatus) => void): () => void;
+  onSyncRequested(callback: () => void): () => void;
 }

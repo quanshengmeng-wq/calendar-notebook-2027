@@ -12,7 +12,8 @@ const COLORS: { key: EventColor; labelKey: string }[] = [
 ];
 
 function EventForm({ date, event }: { date: string; event: CalendarEvent | null }) {
-  const { t, saveEvent, closeEventModal, toast, selectDate } = useApp();
+  const { t, saveEvent, closeEventModal, toast, selectDate, settings } = useApp();
+  const zh = settings.language === 'zh';
   const [title, setTitle] = useState(event?.title ?? '');
   const [formDate, setFormDate] = useState(event?.date ?? date);
   const [allDay, setAllDay] = useState(event?.allDay ?? false);
@@ -20,6 +21,7 @@ function EventForm({ date, event }: { date: string; event: CalendarEvent | null 
   const [endTime, setEndTime] = useState(event?.endTime ?? '10:00');
   const [color, setColor] = useState<EventColor>(event?.color ?? 'blue');
   const [notes, setNotes] = useState(event?.notes ?? '');
+  const [reminder, setReminder] = useState(event?.reminderOffsetMinutes == null ? '' : String(event.reminderOffsetMinutes));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -61,6 +63,7 @@ function EventForm({ date, event }: { date: string; event: CalendarEvent | null 
         endTime: allDay ? null : endTime,
         notes: notes.trim(),
         color,
+        reminderOffsetMinutes: reminder === '' ? null : Number(reminder),
       });
       if (formDate !== date) selectDate(formDate);
       toast(t('toast.eventSaved'), 'success');
@@ -173,6 +176,20 @@ function EventForm({ date, event }: { date: string; event: CalendarEvent | null 
               </label>
             </div>
           )}
+
+          <label className="field">
+            <span className="field-label">{zh ? '提醒' : 'Reminder'}</span>
+            <select className="select" value={reminder} onChange={(e) => setReminder(e.target.value)}>
+              <option value="">{zh ? '不提醒' : 'No reminder'}</option>
+              <option value="0">{zh ? '日程开始时' : 'At start time'}</option>
+              <option value="5">{zh ? '提前 5 分钟' : '5 minutes before'}</option>
+              <option value="10">{zh ? '提前 10 分钟' : '10 minutes before'}</option>
+              <option value="15">{zh ? '提前 15 分钟' : '15 minutes before'}</option>
+              <option value="30">{zh ? '提前 30 分钟' : '30 minutes before'}</option>
+              <option value="60">{zh ? '提前 1 小时' : '1 hour before'}</option>
+              <option value="1440">{zh ? '提前 1 天' : '1 day before'}</option>
+            </select>
+          </label>
 
           <div className="field">
             <span className="field-label">{t('day.color')}</span>

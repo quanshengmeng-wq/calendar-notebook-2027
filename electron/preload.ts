@@ -1,5 +1,13 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { EventInput, ExportPdfOptions, PageInput, WindowApi } from '../src/shared/types';
+import type {
+  EventInput,
+  ExportPdfOptions,
+  PageInput,
+  RecycleKind,
+  SyncConfigureInput,
+  SyncStatus,
+  WindowApi,
+} from '../src/shared/types';
 
 const api: WindowApi = {
   bootstrap: () => ipcRenderer.invoke('app:bootstrap'),
@@ -33,6 +41,22 @@ const api: WindowApi = {
     const listener = (_event: Electron.IpcRendererEvent, zoom: number) => callback(zoom);
     ipcRenderer.on('zoom:changed', listener);
     return () => ipcRenderer.removeListener('zoom:changed', listener);
+  },
+  getRecycle: () => ipcRenderer.invoke('recycle:get'),
+  restoreRecycle: (kind: RecycleKind, key: string) => ipcRenderer.invoke('recycle:restore', kind, key),
+  purgeRecycle: (kind: RecycleKind, key: string) => ipcRenderer.invoke('recycle:purge', kind, key),
+  syncConfigure: (input: SyncConfigureInput | null) => ipcRenderer.invoke('sync:configure', input),
+  syncRun: () => ipcRenderer.invoke('sync:run'),
+  syncStatus: () => ipcRenderer.invoke('sync:status'),
+  onSyncStatus: (callback: (status: SyncStatus) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, status: SyncStatus) => callback(status);
+    ipcRenderer.on('sync:status', listener);
+    return () => ipcRenderer.removeListener('sync:status', listener);
+  },
+  onSyncRequested: (callback: () => void) => {
+    const listener = () => callback();
+    ipcRenderer.on('sync:requested', listener);
+    return () => ipcRenderer.removeListener('sync:requested', listener);
   },
 };
 

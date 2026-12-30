@@ -34,7 +34,9 @@ export type IconName =
   | 'checkbox'
   | 'eye'
   | 'pen'
-  | 'info';
+  | 'info'
+  | 'cloud'
+  | 'logout';
 
 const paths: Record<IconName, ReactNode> = {
   year: (
@@ -165,6 +167,13 @@ const paths: Record<IconName, ReactNode> = {
     <>
       <circle cx="12" cy="12" r="9" />
       <path d="M12 11v5M12 7.5v.5" />
+    </>
+  ),
+  cloud: <path d="M7 18.5h10a4 4 0 0 0 .7-7.94A6 6 0 0 0 6.2 9.4 4.5 4.5 0 0 0 7 18.5z" />,
+  logout: (
+    <>
+      <path d="M10 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H10" />
+      <path d="M15 16l4-4-4-4M19 12H9" />
     </>
   ),
 };

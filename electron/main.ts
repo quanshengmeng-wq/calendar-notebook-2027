@@ -1,9 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, Menu, dialog, ipcMain, screen, shell } from 'electron';
-import type { EventInput, ExportPdfOptions, PageInput } from '../src/shared/types';
+import { app, BrowserWindow, Menu, Notification, Tray, dialog, ipcMain, nativeImage, screen, shell } from 'electron';
+import type { EventInput, ExportPdfOptions, PageInput, RecycleKind, SyncConfigureInput, SyncStatus } from '../src/shared/types';
 import { DatabaseService } from './database';
 import { bundledHolidaysPath, readHolidayFile } from './holidays';
+import { SyncService } from './sync';
 
 process.on('uncaughtException', (err) => {
   console.error('[main] uncaughtException', err);
@@ -24,6 +25,13 @@ if (process.env.CALENDAR_NOTEBOOK_DATA_DIR) {
 
 let mainWindow: BrowserWindow | null = null;
 let database: DatabaseService;
+let syncService: SyncService;
+let tray: Tray | null = null;
+let isQuitting = false;
+let reminderTimer: NodeJS.Timeout | null = null;
+let syncTimer: NodeJS.Timeout | null = null;
+const firedReminders = new Set<string>();
+let lastReminderCheck = 0;
 
 // Window bounds are stored in DIPs and clamped to the current display's work
 // area. On a 125%-150% scaled laptop panel a 1440x920 window would otherwise
@@ -253,12 +261,21 @@ function createWindow(): void {
   win.on('maximize', schedulePersistWindowState);
   win.on('unmaximize', schedulePersistWindowState);
   win.on('restore', schedulePersistWindowState);
-  win.on('close', () => {
+  win.on('close', (event) => {
     if (persistTimer) {
       clearTimeout(persistTimer);
       persistTimer = null;
     }
     persistWindowState();
+    if (!isQuitting) {
+      // Keep running in the tray so reminders still fire.
+      event.preventDefault();
+      win.hide();
+    }
+  });
+
+  win.on('focus', () => {
+    if (syncService) syncService.schedule(150);
   });
 
   const devUrl = process.env.VITE_DEV_SERVER_URL;
@@ -284,33 +301,180 @@ function createWindow(): void {
   });
 }
 
+function showMainWindow(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createWindow();
+    return;
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+function createTray(): void {
+  if (tray) return;
+  try {
+    const iconPath = resolveIcon();
+    const image = iconPath ? nativeImage.createFromPath(iconPath) : nativeImage.createEmpty();
+    tray = new Tray(image);
+    tray.setToolTip('2027 日历记事本');
+    tray.setContextMenu(
+      Menu.buildFromTemplate([
+        { label: '打开日历记事本', click: () => showMainWindow() },
+        { type: 'separator' },
+        {
+          label: '退出',
+          click: () => {
+            isQuitting = true;
+            app.quit();
+          },
+        },
+      ]),
+    );
+    tray.on('click', () => showMainWindow());
+    tray.on('double-click', () => showMainWindow());
+  } catch (err) {
+    console.warn('[main] tray unavailable', err);
+  }
+}
+
+function reminderKey(event: { id: number; updatedAt: string; reminderOffsetMinutes: number | null }): string {
+  return `${event.id}:${event.updatedAt}:${event.reminderOffsetMinutes}`;
+}
+
+function checkReminders(): void {
+  if (!database) return;
+  const now = new Date();
+  const nowMs = now.getTime();
+  if (lastReminderCheck === 0) lastReminderCheck = nowMs - 60000;
+  const windowStart = lastReminderCheck;
+  lastReminderCheck = nowMs;
+  let events;
+  try {
+    events = database.listEvents();
+  } catch {
+    return;
+  }
+  for (const ev of events) {
+    if (ev.reminderOffsetMinutes === null || ev.reminderOffsetMinutes === undefined) continue;
+    const time = ev.allDay ? '09:00' : ev.startTime || '09:00';
+    const base = new Date(`${ev.date}T${time}:00`);
+    const trigger = base.getTime() - ev.reminderOffsetMinutes * 60 * 1000;
+    // Fire when the trigger falls in the interval since the previous check.
+    if (trigger > windowStart && trigger <= nowMs && nowMs - trigger < 5 * 60 * 1000) {
+      const key = reminderKey(ev);
+      if (firedReminders.has(key)) continue;
+      firedReminders.add(key);
+      if (Notification.isSupported()) {
+        const when = `${ev.date} ${ev.allDay ? '全天' : ev.startTime || ''}`.trim();
+        const notice = new Notification({
+          title: `日程提醒 · ${ev.title}`,
+          body: `${when}${ev.notes ? `\n${ev.notes.slice(0, 120)}` : ''}`,
+        });
+        notice.on('click', () => showMainWindow());
+        notice.show();
+      }
+    }
+  }
+}
+
+function broadcastSyncStatus(status: SyncStatus): void {
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) win.webContents.send('sync:status', status);
+  }
+}
+
 function registerIpc(): void {
   ipcMain.handle('app:bootstrap', () => database.bootstrap());
   ipcMain.handle('snapshots:get', () => database.listSnapshots());
-  ipcMain.handle('settings:set', (_e, key: string, value: string) => database.setSetting(key, value));
+  ipcMain.handle('settings:set', (_e, key: string, value: string) => {
+    const result = database.setSetting(key, value);
+    syncService.schedule();
+    return result;
+  });
 
   ipcMain.handle('zoom:get', () => currentZoom);
   ipcMain.handle('zoom:in', () => changeZoom(ZOOM_STEP));
   ipcMain.handle('zoom:out', () => changeZoom(-ZOOM_STEP));
   ipcMain.handle('zoom:reset', () => applyZoom(1));
 
-  ipcMain.handle('events:save', (_e, input: EventInput) => database.saveEvent(input));
-  ipcMain.handle('events:delete', (_e, id: number) => database.deleteEvent(id));
-  ipcMain.handle('dayNote:save', (_e, date: string, content: string) => database.saveDayNote(date, content));
-  ipcMain.handle('weekNote:save', (_e, weekKey: string, content: string) => database.saveWeekNote(weekKey, content));
+  ipcMain.handle('events:save', (_e, input: EventInput) => {
+    const result = database.saveEvent(input);
+    syncService.schedule();
+    return result;
+  });
+  ipcMain.handle('events:delete', (_e, id: number) => {
+    const result = database.deleteEvent(id);
+    syncService.schedule();
+    return result;
+  });
+  ipcMain.handle('dayNote:save', (_e, date: string, content: string) => {
+    const result = database.saveDayNote(date, content);
+    syncService.schedule();
+    return result;
+  });
+  ipcMain.handle('weekNote:save', (_e, weekKey: string, content: string) => {
+    const result = database.saveWeekNote(weekKey, content);
+    syncService.schedule();
+    return result;
+  });
 
-  ipcMain.handle('pages:create', (_e, input?: Partial<PageInput>) => database.createPage(input ?? {}));
-  ipcMain.handle('pages:update', (_e, id: number, patch: Partial<PageInput>) => database.updatePage(id, patch));
-  ipcMain.handle('pages:delete', (_e, id: number) => database.deletePage(id));
+  ipcMain.handle('pages:create', (_e, input?: Partial<PageInput>) => {
+    const result = database.createPage(input ?? {});
+    syncService.schedule();
+    return result;
+  });
+  ipcMain.handle('pages:update', (_e, id: number, patch: Partial<PageInput>) => {
+    const result = database.updatePage(id, patch);
+    syncService.schedule();
+    return result;
+  });
+  ipcMain.handle('pages:delete', (_e, id: number) => {
+    const result = database.deletePage(id);
+    syncService.schedule();
+    return result;
+  });
   ipcMain.handle('search', (_e, query: string) => database.search(query));
 
-  ipcMain.handle('holidays:import', (_e, json: string) => database.importHolidays(json));
-  ipcMain.handle('holidays:reset', () => database.resetHolidays());
+  ipcMain.handle('holidays:import', (_e, json: string) => {
+    const result = database.importHolidays(json);
+    syncService.schedule();
+    return result;
+  });
+  ipcMain.handle('holidays:reset', () => {
+    const result = database.resetHolidays();
+    syncService.schedule();
+    return result;
+  });
 
   ipcMain.handle('data:export', () => database.exportData());
-  ipcMain.handle('data:import', (_e, json: string) => database.importData(json));
+  ipcMain.handle('data:import', (_e, json: string) => {
+    const result = database.importData(json);
+    syncService.schedule();
+    return result;
+  });
   ipcMain.handle('snapshot:create', () => database.createSnapshotNow());
-  ipcMain.handle('snapshot:restore', (_e, name: string) => database.restoreSnapshot(name));
+  ipcMain.handle('snapshot:restore', (_e, name: string) => {
+    const result = database.restoreSnapshot(name);
+    syncService.schedule();
+    return result;
+  });
+
+  ipcMain.handle('recycle:get', () => database.getRecycle());
+  ipcMain.handle('recycle:restore', (_e, kind: RecycleKind, key: string) => {
+    const result = database.restoreRecycle(kind, key);
+    syncService.schedule();
+    return result;
+  });
+  ipcMain.handle('recycle:purge', (_e, kind: RecycleKind, key: string) => {
+    const result = database.purgeRecycle(kind, key);
+    syncService.schedule();
+    return result;
+  });
+
+  ipcMain.handle('sync:configure', (_e, input: SyncConfigureInput | null) => syncService.configure(input));
+  ipcMain.handle('sync:run', () => syncService.run());
+  ipcMain.handle('sync:status', () => syncService.getStatus());
 
   ipcMain.handle('data:openDir', async () => {
     const err = await shell.openPath(database.getDataDir());
@@ -389,10 +553,7 @@ if (!gotLock) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    if (mainWindow) {
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.focus();
-    }
+    showMainWindow();
   });
 
   app.whenReady().then(async () => {
@@ -408,17 +569,34 @@ if (!gotLock) {
       app.quit();
       return;
     }
+    syncService = new SyncService(database, broadcastSyncStatus);
+    syncService.restore();
     registerIpc();
     createWindow();
+    createTray();
     screen.on('display-metrics-changed', ensureWindowFitsDisplay);
     screen.on('display-removed', ensureWindowFitsDisplay);
+
+    reminderTimer = setInterval(checkReminders, 30_000);
+    checkReminders();
+    syncTimer = setInterval(() => {
+      if (syncService.isConfigured()) syncService.schedule(0);
+    }, 60_000);
   });
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    showMainWindow();
+  });
+
+  app.on('before-quit', () => {
+    isQuitting = true;
+    if (reminderTimer) clearInterval(reminderTimer);
+    if (syncTimer) clearInterval(syncTimer);
+    if (persistTimer) clearTimeout(persistTimer);
   });
 
   app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') app.quit();
+    // The tray keeps the app alive so reminders and sync continue in the background.
+    if (process.platform !== 'win32' && process.platform !== 'darwin') app.quit();
   });
 }

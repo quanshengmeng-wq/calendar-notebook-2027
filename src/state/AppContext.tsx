@@ -64,6 +64,9 @@ export interface AppContextValue {
   eventModal: { date: string; event: CalendarEvent | null } | null;
   openEventModal: (date: string, event?: CalendarEvent | null) => void;
   closeEventModal: () => void;
+  cloudOpen: boolean;
+  openCloud: () => void;
+  closeCloud: () => void;
   reload: () => Promise<BootstrapData>;
 }
 
@@ -85,6 +88,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [printOpen, setPrintOpen] = useState(false);
   const [printInitialScope, setPrintInitialScope] = useState<PrintScope | null>(null);
   const [eventModal, setEventModal] = useState<{ date: string; event: CalendarEvent | null } | null>(null);
+  const [cloudOpen, setCloudOpen] = useState(false);
   const dataRef = useRef<BootstrapData | null>(null);
   const toastId = useRef(0);
 
@@ -321,6 +325,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const closeEventModal = useCallback(() => setEventModal(null), []);
 
+  const openCloud = useCallback(() => setCloudOpen(true), []);
+  const closeCloud = useCallback(() => setCloudOpen(false), []);
+
   const reload = useCallback(async () => {
     const boot = await window.api.bootstrap();
     applyData(boot);
@@ -389,6 +396,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     eventModal,
     openEventModal,
     closeEventModal,
+    cloudOpen,
+    openCloud,
+    closeCloud,
     reload,
   };
 
