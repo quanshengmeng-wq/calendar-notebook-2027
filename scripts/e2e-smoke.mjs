@@ -354,6 +354,78 @@ async function run() {
     await screenshot('12-after-reload.png');
   });
 
+  await step('真实窗口可缩放、可自由调整大小且小屏布局不溢出', async () => {
+    // Earlier steps emulate a fixed 1440x920 viewport for stable screenshots;
+    // clear that so window bounds and page zoom are exercised for real.
+    await send('Emulation.clearDeviceMetricsOverride');
+    // Electron's page-level CDP endpoint has no Browser.setWindowBounds, so
+    // resize the real Win32 window through user32.dll (matches dragging edges).
+    const setBounds = async (width, height) => {
+      const script = [
+        'Add-Type @\"',
+        'using System; using System.Runtime.InteropServices;',
+        'public class Win32Size { [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint); }',
+        '\"@',
+        `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*remote-debugging-port=${port}*' } | ForEach-Object {`,
+        '  $gp = Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue;',
+        `  if ($gp -and $gp.MainWindowHandle -ne 0) { [Win32Size]::MoveWindow($gp.MainWindowHandle, 80, 80, ${width}, ${height}, $true) | Out-Null }`,
+        '}',
+      ].join('\n');
+      spawnSync('powershell', ['-NoProfile', '-Command', script], { windowsHide: true, stdio: 'ignore' });
+    };
+
+    await evalJs(`window.api.zoomReset()`);
+    await waitFor(`(async () => Math.abs((await window.api.getZoom()) - 1) < 0.001)()`, '缩放重置为 100%');
+    await sleep(300);
+
+    // Zoom in through the same IPC the toolbar buttons use.
+    const z = await evalJs(`window.api.zoomIn()`);
+    assert(Math.abs(z - 1.1) < 0.001, `zoomIn 后应为 1.1，实际 ${z}`);
+    await waitFor(`document.querySelector('.zoom-value')?.textContent === '110%'`, '工具栏显示 110%');
+    await sleep(250);
+    await screenshot('13-zoom-110.png');
+
+    // Reset, then shrink to a 900px-wide window: sidebar collapses and nav
+    // becomes icon-only, and the document must not overflow horizontally.
+    const r = await evalJs(`window.api.zoomReset()`);
+    assert(Math.abs(r - 1) < 0.001, 'zoomReset 后应为 1');
+    await setBounds(900, 620);
+    await waitFor(`window.innerWidth < 980`, '窗口缩小到 900 宽');
+    await sleep(250);
+    assert(await evalJs(`getComputedStyle(document.querySelector('.sidebar')).display === 'none'`), '900px 宽度下侧栏隐藏');
+    const overflow900 = await evalJs(`document.documentElement.scrollWidth - window.innerWidth`);
+    assert(overflow900 <= 1, `900px 宽窗口不应横向溢出，实际 ${overflow900}px`);
+    await sleep(250);
+    await screenshot('14-small-window-900.png');
+
+    // Minimum supported size + month view: must become a single column.
+    await setBounds(820, 520);
+    await waitFor(`window.innerWidth <= 830`, '窗口缩小到 820 宽');
+    const sizeAtMin = await evalJs(`({ w: window.innerWidth, h: window.innerHeight, ow: window.outerWidth, oh: window.outerHeight })`);
+    assert(sizeAtMin.ow <= 860 && sizeAtMin.oh <= 560, `窗口应能缩到约 820x520，实际外框 ${sizeAtMin.ow}x${sizeAtMin.oh}`);
+    await sleep(250);
+    assert(await clickText('.nav-tab', '月历'), '切换到月历');
+    await waitFor(`document.querySelectorAll('.month-cell').length === 42`, '小窗口月历渲染');
+    const cols = await evalJs(`getComputedStyle(document.querySelector('.month-layout')).gridTemplateColumns.split(' ').filter(Boolean).length`);
+    assert(cols === 1, `窄窗口月历应单列布局，实际 ${cols} 列`);
+    const overflow820 = await evalJs(`document.documentElement.scrollWidth - window.innerWidth`);
+    assert(overflow820 <= 1, `820px 宽窗口不应横向溢出，实际 ${overflow820}px`);
+    await sleep(250);
+    await screenshot('15-small-window-month.png');
+
+    // Minimum window + 130% zoom (CSS viewport ~600px): topbar wraps, still no overflow.
+    await evalJs(`(async () => { await window.api.zoomReset(); await window.api.zoomIn(); await window.api.zoomIn(); await window.api.zoomIn(); return window.api.getZoom(); })()`);
+    await waitFor(`(async () => Math.abs((await window.api.getZoom()) - 1.3) < 0.001)()`, '缩放到 130%');
+    await waitFor(`window.innerWidth < 650`, '130% 时 CSS 视口变窄');
+    const overflowZoom = await evalJs(`document.documentElement.scrollWidth - window.innerWidth`);
+    assert(overflowZoom <= 1, `820px + 130% 不应横向溢出，实际 ${overflowZoom}px`);
+    await sleep(250);
+    await screenshot('16-small-window-zoom-130.png');
+
+    await evalJs(`window.api.zoomReset()`);
+    await setBounds(1440, 920);
+  });
+
   console.log('\nE2E_SMOKE_OK');
   console.log(`screenshots: ${shotsDir}`);
   if (pageErrors.length) console.log('pageErrors:', pageErrors);

@@ -8,7 +8,8 @@ release/
 build/launcher/*.exe
 
 # Test artifacts
-e2e-shots-packaged/
+e2e-data*/
+e2e-shots*/
 *.log
 npm-debug.log*
 

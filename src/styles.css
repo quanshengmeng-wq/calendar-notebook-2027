@@ -205,6 +205,7 @@ p {
   display: flex;
   align-items: center;
   gap: 11px;
+  flex: 0 0 auto;
   min-width: 236px;
 }
 
@@ -3565,5 +3566,307 @@ p {
 
   .print-year-grid {
     break-inside: avoid;
+  }
+}
+
+/* ============================================================
+   Zoom controls + responsive layout
+   The window can shrink to 820x480 DIP and the page can zoom to
+   75%-175%, so every breakpoint below is in CSS pixels.
+   ============================================================ */
+.zoom-controls {
+  display: inline-flex;
+  align-items: center;
+  height: 38px;
+  padding: 0 3px;
+  gap: 1px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface-soft);
+  flex: 0 0 auto;
+}
+
+.zoom-btn,
+.zoom-value {
+  border: none;
+  background: transparent;
+  color: var(--ink-soft);
+  height: 30px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.zoom-btn {
+  width: 26px;
+  font-size: 17px;
+  line-height: 1;
+  padding: 0;
+}
+
+.zoom-value {
+  min-width: 46px;
+  padding: 0 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.zoom-btn:hover:not(:disabled),
+.zoom-value:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.zoom-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.zoom-seg .seg-btn {
+  min-width: 40px;
+  padding: 0 10px;
+}
+
+@media screen and (max-width: 1280px) {
+  .topbar {
+    gap: 12px;
+    padding: 0 16px;
+  }
+  .brand {
+    min-width: 0;
+  }
+  .brand-sub {
+    display: none;
+  }
+  .nav-tab {
+    padding: 8px 10px;
+  }
+  .sidebar {
+    flex-basis: 248px;
+    width: 248px;
+    padding: 16px 12px 18px;
+  }
+  .main-area {
+    padding: 18px 18px 24px;
+  }
+  .month-layout {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 14px;
+  }
+  .nb-layout {
+    grid-template-columns: 250px minmax(0, 1fr);
+    gap: 14px;
+  }
+}
+
+@media screen and (max-width: 1120px) {
+  .nav-tab {
+    padding: 8px 6px;
+    font-size: 12.5px;
+    gap: 4px;
+  }
+  .sidebar {
+    flex-basis: 220px;
+    width: 220px;
+    padding: 14px 10px 16px;
+  }
+  .main-area {
+    padding: 16px 16px 22px;
+  }
+  .month-layout {
+    grid-template-columns: 1fr;
+  }
+  .detail-panel {
+    position: static;
+    max-height: none;
+  }
+  .detail-scroll {
+    max-height: none;
+  }
+  .year-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .settings-grid {
+    grid-template-columns: 1fr;
+  }
+  .nb-layout {
+    grid-template-columns: 1fr;
+    height: auto;
+    min-height: 0;
+  }
+  .nb-sidebar {
+    max-height: 240px;
+  }
+  .nb-main {
+    height: calc(100vh - 260px);
+    min-height: 420px;
+  }
+  .week-scroll {
+    max-height: calc(100vh - 300px);
+    min-height: 240px;
+  }
+  .month-cell {
+    min-height: 96px;
+  }
+}
+
+@media screen and (max-width: 1040px) {
+  .topbar {
+    gap: 8px;
+    padding: 0 12px;
+  }
+  .brand-text {
+    display: none;
+  }
+  .main-nav {
+    justify-content: center;
+    gap: 2px;
+  }
+  .nav-tab {
+    width: 38px;
+    padding: 0;
+    justify-content: center;
+  }
+  .nav-tab span {
+    display: none;
+  }
+  .top-actions .btn {
+    width: 38px;
+    padding: 0;
+  }
+  .top-actions .btn span {
+    display: none;
+  }
+  .sidebar {
+    display: none;
+  }
+  .main-area {
+    padding: 14px 14px 20px;
+  }
+  .view-head {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .detail-day-big {
+    font-size: 46px;
+  }
+  .year-grid {
+    gap: 10px;
+  }
+  .month-cell {
+    min-height: 86px;
+    padding: 6px;
+  }
+  .cell-day {
+    font-size: 18px;
+  }
+  .week-header-row,
+  .week-allday-row,
+  .week-body {
+    grid-template-columns: 44px repeat(7, minmax(0, 1fr));
+  }
+  .week-scroll {
+    max-height: calc(100vh - 290px);
+  }
+}
+
+@media screen and (max-width: 700px) {
+  .topbar {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 0;
+    padding: 8px 10px;
+    gap: 6px 8px;
+  }
+  .brand {
+    order: 1;
+  }
+  .top-actions {
+    order: 2;
+    margin-left: auto;
+  }
+  .main-nav {
+    order: 3;
+    flex-basis: 100%;
+    justify-content: space-between;
+    overflow-x: auto;
+  }
+  .nav-tab {
+    flex: 1 1 0;
+    min-width: 34px;
+  }
+  .main-area {
+    padding: 12px 10px 18px;
+  }
+  .view-head h1 {
+    font-size: 25px;
+  }
+  .year-grid {
+    grid-template-columns: 1fr;
+  }
+  .month-cell {
+    min-height: 76px;
+  }
+  .cell-sub {
+    font-size: 9.5px;
+  }
+  .cell-holiday-name {
+    display: none;
+  }
+  .month-head {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .settings-card {
+    padding: 14px;
+  }
+  .setting-row {
+    flex-wrap: wrap;
+  }
+  .segmented {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  .holiday-info-grid {
+    grid-template-columns: 1fr;
+  }
+  .detail-scroll {
+    padding: 16px;
+  }
+  .nb-main {
+    height: 460px;
+    min-height: 0;
+  }
+  .nb-editor-top,
+  .nb-toolbar {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .nb-title-input {
+    font-size: 21px;
+  }
+  .week-scroll {
+    max-height: 60vh;
+    min-height: 240px;
+  }
+  .print-toolbar {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .print-toolbar-head {
+    min-width: 0;
+  }
+  .print-toolbar-head p {
+    display: none;
+  }
+  .print-preview-wrap {
+    padding: 10px;
+  }
+  .toast-host {
+    left: 10px;
+    right: 10px;
   }
 }

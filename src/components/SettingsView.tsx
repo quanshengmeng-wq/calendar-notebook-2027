@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../state/AppContext';
 import type { ThemeMode } from '../shared/types';
 import { formatBytes, formatTimestamp } from '../lib/date';
@@ -30,6 +30,18 @@ export function SettingsView() {
   } = useApp();
   const lang = settings.language;
   const [busy, setBusy] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(1);
+
+  useEffect(() => {
+    let alive = true;
+    void window.api.getZoom().then((z) => { if (alive) setZoom(z); }).catch(() => {});
+    const unsubscribe = window.api.onZoomChanged((z) => setZoom(z));
+    return () => { alive = false; unsubscribe(); };
+  }, []);
+
+  const runZoom = (action: () => Promise<number>) => {
+    void action().then(setZoom).catch(() => {});
+  };
 
   const holidaySummary = useMemo(() => {
     const holidays = data.holidays.holidays.filter((h) => h.type === 'holiday').length;
@@ -155,6 +167,17 @@ export function SettingsView() {
               >
                 {t('settings.language.en')}
               </button>
+            </div>
+          </div>
+          <div className="setting-row">
+            <div className="setting-label">
+              <span>{lang === 'zh' ? '界面缩放' : 'Interface zoom'}</span>
+              <small>{lang === 'zh' ? '支持 Ctrl + 加号/减号/0，也可拖动窗口边缘自由调整大小' : 'Ctrl + plus/minus/0, or drag window edges to resize freely'}</small>
+            </div>
+            <div className="segmented zoom-seg">
+              <button className="seg-btn" aria-label={lang === 'zh' ? '缩小' : 'Zoom out'} disabled={zoom <= 0.751} onClick={() => runZoom(() => window.api.zoomOut())}>−</button>
+              <button className="seg-btn" onClick={() => runZoom(() => window.api.zoomReset())}>{Math.round(zoom * 100)}%</button>
+              <button className="seg-btn" aria-label={lang === 'zh' ? '放大' : 'Zoom in'} disabled={zoom >= 1.749} onClick={() => runZoom(() => window.api.zoomIn())}>＋</button>
             </div>
           </div>
         </section>
@@ -308,7 +331,7 @@ export function SettingsView() {
             <div className="settings-icon brand-icon"><span>27</span></div>
             <div>
               <h2>{t('app.title')}</h2>
-              <div className="about-version">v1.0.0 · Electron + React + SQLite</div>
+              <div className="about-version">v1.0.2 · Electron + React + SQLite</div>
             </div>
           </div>
           <p className="about-text">{t('settings.aboutText')}</p>

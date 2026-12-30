@@ -25,6 +25,15 @@ const api: WindowApi = {
   openExternal: (url) => ipcRenderer.invoke('external:open', url),
   exportPdf: (options: ExportPdfOptions) => ipcRenderer.invoke('pdf:export', options),
   print: () => ipcRenderer.invoke('app:print'),
+  getZoom: () => ipcRenderer.invoke('zoom:get'),
+  zoomIn: () => ipcRenderer.invoke('zoom:in'),
+  zoomOut: () => ipcRenderer.invoke('zoom:out'),
+  zoomReset: () => ipcRenderer.invoke('zoom:reset'),
+  onZoomChanged: (callback: (zoom: number) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, zoom: number) => callback(zoom);
+    ipcRenderer.on('zoom:changed', listener);
+    return () => ipcRenderer.removeListener('zoom:changed', listener);
+  },
 };
 
 contextBridge.exposeInMainWorld('api', api);

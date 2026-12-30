@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, BrowserWindow, Menu, dialog, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, Menu, dialog, ipcMain, screen, shell } from 'electron';
 import type { EventInput, ExportPdfOptions, PageInput } from '../src/shared/types';
 import { DatabaseService } from './database';
 import { bundledHolidaysPath, readHolidayFile } from './holidays';
@@ -25,9 +25,149 @@ if (process.env.CALENDAR_NOTEBOOK_DATA_DIR) {
 let mainWindow: BrowserWindow | null = null;
 let database: DatabaseService;
 
+// Window bounds are stored in DIPs and clamped to the current display's work
+// area. On a 125%-150% scaled laptop panel a 1440x920 window would otherwise
+// hang off the screen and the old 1180x760 minimum size blocked shrinking it.
+const MIN_WINDOW_WIDTH = 820;
+const MIN_WINDOW_HEIGHT = 480;
+const ZOOM_MIN = 0.75;
+const ZOOM_MAX = 1.75;
+const ZOOM_STEP = 0.1;
+
+interface SavedWindowState {
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  maximized?: boolean;
+  zoom?: number;
+}
+
+let currentZoom = 1;
+let persistTimer: NodeJS.Timeout | null = null;
+
 function dataDirectory(): string {
   if (process.env.CALENDAR_NOTEBOOK_DATA_DIR) return path.resolve(process.env.CALENDAR_NOTEBOOK_DATA_DIR);
   return path.join(app.getPath('appData'), 'CalendarNotebook2027');
+}
+
+function windowStatePath(): string {
+  return path.join(dataDirectory(), 'window-state.json');
+}
+
+function clampZoom(value: number): number {
+  if (!Number.isFinite(value)) return 1;
+  return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(value * 100) / 100));
+}
+
+function readWindowState(): SavedWindowState {
+  try {
+    const raw = JSON.parse(fs.readFileSync(windowStatePath(), 'utf8')) as SavedWindowState;
+    if (!raw || typeof raw !== 'object') return {};
+    return raw;
+  } catch {
+    return {};
+  }
+}
+
+function computeInitialBounds(saved: SavedWindowState): { bounds: Electron.Rectangle; minWidth: number; minHeight: number } {
+  const primary = screen.getPrimaryDisplay();
+  const waPrimary = primary.workArea;
+  const desiredWidth = Number.isFinite(saved.width) ? Number(saved.width) : Math.min(1440, waPrimary.width - 32);
+  const desiredHeight = Number.isFinite(saved.height) ? Number(saved.height) : Math.min(920, waPrimary.height - 32);
+  let targetDisplay = primary;
+  let x: number | undefined;
+  let y: number | undefined;
+
+  if (Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+    const savedRect = {
+      x: Number(saved.x),
+      y: Number(saved.y),
+      width: Math.max(1, desiredWidth ?? 0),
+      height: Math.max(1, desiredHeight ?? 0),
+    };
+    const display = screen.getDisplayMatching(savedRect);
+    const wa = display.workArea;
+    const overlapW = Math.min(savedRect.x + savedRect.width, wa.x + wa.width) - Math.max(savedRect.x, wa.x);
+    const overlapH = Math.min(savedRect.y + savedRect.height, wa.y + wa.height) - Math.max(savedRect.y, wa.y);
+    // Only reuse a saved position if enough of the window is still visible on
+    // a connected display (monitors may have been unplugged since last run).
+    if (overlapW >= 120 && overlapH >= 80) {
+      targetDisplay = display;
+      x = savedRect.x;
+      y = savedRect.y;
+    }
+  }
+
+  const wa = targetDisplay.workArea;
+  const minWidth = Math.min(MIN_WINDOW_WIDTH, wa.width);
+  const minHeight = Math.min(MIN_WINDOW_HEIGHT, wa.height);
+  const width = Math.min(wa.width, Math.max(minWidth, desiredWidth ?? minWidth));
+  const height = Math.min(wa.height, Math.max(minHeight, desiredHeight ?? minHeight));
+
+  if (x === undefined || y === undefined) {
+    x = wa.x + Math.round((wa.width - width) / 2);
+    y = wa.y + Math.round((wa.height - height) / 2);
+  } else {
+    x = Math.min(Math.max(x, wa.x), wa.x + wa.width - width);
+    y = Math.min(Math.max(y, wa.y), wa.y + wa.height - height);
+  }
+
+  return { bounds: { x, y, width, height }, minWidth, minHeight };
+}
+
+function persistWindowState(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const normal = mainWindow.getNormalBounds();
+  const state: SavedWindowState = {
+    x: normal.x,
+    y: normal.y,
+    width: normal.width,
+    height: normal.height,
+    maximized: mainWindow.isMaximized(),
+    zoom: currentZoom,
+  };
+  try {
+    fs.mkdirSync(dataDirectory(), { recursive: true });
+    fs.writeFileSync(windowStatePath(), JSON.stringify(state), 'utf8');
+  } catch (err) {
+    console.warn('[main] failed to save window state', err);
+  }
+}
+
+function schedulePersistWindowState(): void {
+  if (persistTimer) clearTimeout(persistTimer);
+  persistTimer = setTimeout(() => {
+    persistTimer = null;
+    persistWindowState();
+  }, 350);
+}
+
+function applyZoom(factor: number): number {
+  currentZoom = clampZoom(factor);
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.setZoomFactor(currentZoom);
+    mainWindow.webContents.send('zoom:changed', currentZoom);
+  }
+  schedulePersistWindowState();
+  return currentZoom;
+}
+
+function changeZoom(delta: number): number {
+  return applyZoom(currentZoom + delta);
+}
+
+function ensureWindowFitsDisplay(): void {
+  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.isMaximized() || mainWindow.isFullScreen()) return;
+  const b = mainWindow.getBounds();
+  const wa = screen.getDisplayMatching(b).workArea;
+  const width = Math.min(b.width, wa.width);
+  const height = Math.min(b.height, wa.height);
+  const x = Math.min(Math.max(b.x, wa.x), wa.x + wa.width - width);
+  const y = Math.min(Math.max(b.y, wa.y), wa.y + wa.height - height);
+  if (x !== b.x || y !== b.y || width !== b.width || height !== b.height) {
+    mainWindow.setBounds({ x, y, width, height });
+  }
 }
 
 function resolveWasm(): string {
@@ -43,12 +183,21 @@ function resolveIcon(): string | undefined {
 }
 
 function createWindow(): void {
+  const saved = readWindowState();
+  const { bounds, minWidth, minHeight } = computeInitialBounds(saved);
+  currentZoom = clampZoom(saved.zoom ?? 1);
+
   mainWindow = new BrowserWindow({
-    width: 1440,
-    height: 920,
-    minWidth: 1180,
-    minHeight: 760,
+    ...bounds,
+    minWidth,
+    minHeight,
     show: false,
+    frame: true,
+    thickFrame: true,
+    resizable: true,
+    maximizable: true,
+    minimizable: true,
+    fullscreenable: true,
     title: '2027 日历记事本',
     backgroundColor: '#F4F0EA',
     icon: resolveIcon(),
@@ -61,29 +210,76 @@ function createWindow(): void {
     },
   });
 
-  mainWindow.once('ready-to-show', () => {
-    mainWindow?.show();
+  const win = mainWindow;
+  win.once('ready-to-show', () => {
+    win.webContents.setZoomFactor(currentZoom);
+    win.show();
+    if (saved.maximized) win.maximize();
+    win.webContents.send('zoom:changed', currentZoom);
+  });
+
+  win.webContents.on('did-finish-load', () => {
+    win.webContents.setZoomFactor(currentZoom);
+    win.webContents.send('zoom:changed', currentZoom);
+  });
+
+  // Keyboard zoom (Ctrl/⌘ + = / - / 0). The app has no native menu, so these
+  // shortcuts have to be registered explicitly.
+  win.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown' || input.alt || !(input.control || input.meta)) return;
+    const key = String(input.key || '').toLowerCase();
+    const code = String(input.code || '');
+    if (key === '=' || key === '+' || code === 'Equal' || code === 'NumpadAdd') {
+      event.preventDefault();
+      changeZoom(ZOOM_STEP);
+    } else if (key === '-' || key === '_' || code === 'Minus' || code === 'NumpadSubtract') {
+      event.preventDefault();
+      changeZoom(-ZOOM_STEP);
+    } else if (key === '0' || code === 'Digit0' || code === 'Numpad0') {
+      event.preventDefault();
+      applyZoom(1);
+    }
+  });
+
+  // Trackpad pinch / Ctrl + mouse wheel.
+  win.webContents.on('zoom-changed', (event, direction) => {
+    event.preventDefault();
+    if (direction === 'in') changeZoom(ZOOM_STEP);
+    else if (direction === 'out') changeZoom(-ZOOM_STEP);
+  });
+
+  win.on('resize', schedulePersistWindowState);
+  win.on('move', schedulePersistWindowState);
+  win.on('maximize', schedulePersistWindowState);
+  win.on('unmaximize', schedulePersistWindowState);
+  win.on('restore', schedulePersistWindowState);
+  win.on('close', () => {
+    if (persistTimer) {
+      clearTimeout(persistTimer);
+      persistTimer = null;
+    }
+    persistWindowState();
   });
 
   const devUrl = process.env.VITE_DEV_SERVER_URL;
   if (devUrl) {
-    void mainWindow.loadURL(devUrl);
+    void win.loadURL(devUrl);
   } else {
-    void mainWindow.loadFile(path.join(__dirname, '..', '..', 'dist', 'index.html'));
+    void win.loadFile(path.join(__dirname, '..', '..', 'dist', 'index.html'));
   }
 
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+  win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
     return { action: 'deny' };
   });
 
-  mainWindow.webContents.on('will-navigate', (event, url) => {
+  win.webContents.on('will-navigate', (event, url) => {
     const isDev = devUrl && url.startsWith(devUrl);
     const isFile = url.startsWith('file://');
     if (!isDev && !isFile) event.preventDefault();
   });
 
-  mainWindow.on('closed', () => {
+  win.on('closed', () => {
     mainWindow = null;
   });
 }
@@ -92,6 +288,11 @@ function registerIpc(): void {
   ipcMain.handle('app:bootstrap', () => database.bootstrap());
   ipcMain.handle('snapshots:get', () => database.listSnapshots());
   ipcMain.handle('settings:set', (_e, key: string, value: string) => database.setSetting(key, value));
+
+  ipcMain.handle('zoom:get', () => currentZoom);
+  ipcMain.handle('zoom:in', () => changeZoom(ZOOM_STEP));
+  ipcMain.handle('zoom:out', () => changeZoom(-ZOOM_STEP));
+  ipcMain.handle('zoom:reset', () => applyZoom(1));
 
   ipcMain.handle('events:save', (_e, input: EventInput) => database.saveEvent(input));
   ipcMain.handle('events:delete', (_e, id: number) => database.deleteEvent(id));
@@ -209,6 +410,8 @@ if (!gotLock) {
     }
     registerIpc();
     createWindow();
+    screen.on('display-metrics-changed', ensureWindowFitsDisplay);
+    screen.on('display-removed', ensureWindowFitsDisplay);
   });
 
   app.on('activate', () => {

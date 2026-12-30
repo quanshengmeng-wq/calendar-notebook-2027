@@ -9,8 +9,8 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("2027 日历记事本")]
 [assembly: AssemblyCompany("Personal")]
 [assembly: AssemblyDescription("2027 日历记事本启动器")]
-[assembly: AssemblyVersion("1.0.1.0")]
-[assembly: AssemblyFileVersion("1.0.1.0")]
+[assembly: AssemblyVersion("1.0.2.0")]
+[assembly: AssemblyFileVersion("1.0.2.0")]
 
 namespace CalendarNotebookLauncher
 {
@@ -31,6 +31,10 @@ namespace CalendarNotebookLauncher
             startInfo.FileName = runtime;
             startInfo.WorkingDirectory = baseDir;
             startInfo.UseShellExecute = false;
+
+            // 从 IDE / 自动化终端启动时可能继承 ELECTRON_RUN_AS_NODE=1；
+            // 这会让 Electron 内核以纯 Node 模式运行并报 "bad option: --no-sandbox"。
+            startInfo.EnvironmentVariables.Remove("ELECTRON_RUN_AS_NODE");
 
             // Chromium's sandbox crashes with STATUS_BREAKPOINT (0x80000003) on
             // some Windows machines. The app only loads bundled local content,

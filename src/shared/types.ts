@@ -154,4 +154,9 @@ export interface WindowApi {
   openExternal(url: string): Promise<void>;
   exportPdf(options: ExportPdfOptions): Promise<ExportPdfResult>;
   print(): Promise<void>;
+  getZoom(): Promise<number>;
+  zoomIn(): Promise<number>;
+  zoomOut(): Promise<number>;
+  zoomReset(): Promise<number>;
+  onZoomChanged(callback: (zoom: number) => void): () => void;
 }
